@@ -92,6 +92,7 @@ export function parseStyles(root?: Xml, theme?: Xml) {
     const a = { ...root?.one("cellStyleXfs")?.children[+n.a.xfId]?.a, ...n.a };
     const align = n.one("alignment")?.a ?? {};
     return {
+      customFont: +a.fontId > 0,
       font: fonts[+a.fontId] ?? fonts[0] ?? {},
       bg: fills[+a.fillId],
       edges: borders[+a.borderId] ?? {},
@@ -129,5 +130,10 @@ export function parseStyles(root?: Xml, theme?: Xml) {
         edges,
       };
     }) ?? [];
-  return { styles, string, color, palette, dxfs };
+  const normal = root
+    ?.one("cellStyles")
+    ?.children.find((n) => n.a.builtinId === "0" || n.a.name === "Normal");
+  const xf = root?.one("cellStyleXfs")?.children[Number(normal?.a.xfId ?? 0)];
+  const normalFont = fonts[Number(xf?.a.fontId ?? 0)] ?? fonts[0] ?? {};
+  return { styles, string, color, palette, dxfs, normalFont };
 }

@@ -31,6 +31,7 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const licenses = ["saxes\n" + (await readFile("licenses/saxes.txt", "utf8"))];
+licenses.push(await readFile("licenses/poi.txt", "utf8"));
 for (const name of ["fflate", "saxes", "xmlchars", "ssf", "frac"]) {
   const folder = "node_modules/" + name + "/";
   for (const file of [

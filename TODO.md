@@ -6,11 +6,11 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 
 - [x] P0.1 Conditional formatting. Comparisons, text rules, color scales, data bars, icon sets, priority and stopIfTrue.
 - [x] P0.2 Row and column outlines. Saved state, nested groups, expand and collapse without breaking filters.
-- [ ] P0.3 Excel Tables. Built-in styles, headers, banding, totals, emphasized columns.
-- [ ] P0.4 PivotTables. Saved report ranges, header and total styles, row and column bands. No refresh.
-- [ ] P0.5 Font and dimension calibration. Normal style, point and pixel rounding, explicit and default geometry, zoom checks.
-- [ ] P0.6 Large-file performance and memory. Reproducible fixtures, timing, memory and DOM measurements.
-- [ ] P0.7 Consistent English fallback notices for unsupported content, incomplete ranges and resource limits.
+- [x] P0.3 Excel Tables. Built-in styles, headers, banding, totals, emphasized columns.
+- [x] P0.4 PivotTables. Saved report ranges, header and total styles, row and column bands. No refresh.
+- [x] P0.5 Font and dimension calibration. Normal style, point and pixel rounding, explicit and default geometry, zoom checks.
+- [x] P0.6 Large-file performance and memory. Reproducible fixtures, timing, memory and DOM measurements.
+- [x] P0.7 Consistent English fallback notices for unsupported content, incomplete ranges and resource limits.
 
 ## P1 · After P0
 

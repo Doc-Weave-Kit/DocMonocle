@@ -1,3 +1,4 @@
+import { table } from "./tables.js";
 import { readOutline } from "./outline.js";
 import { conditional, hasRules } from "./conditional.js";
 import { drawings } from "./drawings.js";
@@ -37,6 +38,8 @@ function filter(node: Xml, sheet: Sheet) {
       criteria.set(c, values);
     } else if (col.children.length) unsupported = true;
   }
+  if (unsupported)
+    sheet.warnings.add("Some saved filters cannot be changed in preview.");
   sheet.filters.push({ ...area, criteria, unsupported, disabled });
 }
 export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
@@ -109,6 +112,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       name: item.a.name,
       warnings: new Set(),
       groups: [],
+      regions: [],
       groupedRows: new Set(),
       groupedCols: new Set(),
       showOutline: true,
@@ -177,6 +181,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
           type = cell.a.t;
         const result: Cell = { style, text: v };
         if (f && v === "") {
+          sheet.warnings.add("Some formulas have no saved result.");
           result.formula = "=" + (f.text || "[shared formula]");
           result.text =
             options.formulaFallback === "blank"
@@ -198,6 +203,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
           try {
             result.text = format(code, +v, { date1904 });
           } catch {
+            sheet.warnings.add("Some number formats could not be displayed.");
             result.text = v;
           }
           if (typeof code === "string") {
@@ -255,8 +261,14 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
     }
     for (const rel of links.values()) {
       if (rel.external || !parts.has(rel.target)) continue;
-      if (rel.kind === "table") {
-        const auto = xml(parts.get(rel.target)).one("autoFilter");
+      if (rel.kind === "table" || rel.kind === "pivotTable") {
+        const node = xml(parts.get(rel.target));
+        try {
+          table(sheet, node, themeStyles.palette, limit);
+        } catch {
+          sheet.warnings.add("A table style could not be displayed.");
+        }
+        const auto = node.one("autoFilter");
         if (auto) filter(auto, sheet);
       }
       if (rel.kind === "drawing") {
@@ -278,5 +290,5 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
     themeColors(themeXml),
     date1904,
   );
-  return { sheets, styles, active };
+  return { sheets, styles, active, normalFont: themeStyles.normalFont };
 }

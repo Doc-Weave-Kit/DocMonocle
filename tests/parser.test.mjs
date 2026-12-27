@@ -12,11 +12,21 @@ const result = await build({
   write: false,
   format: "esm",
 });
-const { parse, visibility, Axis, initial, hiddenMask, colWidth, stack, scale } =
-  await import(
-    "data:text/javascript;base64," +
-      Buffer.from(result.outputFiles[0].contents).toString("base64")
-  );
+const {
+  parse,
+  tableStyle,
+  dimensions,
+  visibility,
+  Axis,
+  initial,
+  hiddenMask,
+  colWidth,
+  stack,
+  scale,
+} = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(result.outputFiles[0].contents).toString("base64")
+);
 const file = Uint8Array.from(await readFile("playground/sample.xlsx")).buffer;
 const sample = parse(file);
 const [sheet, summary] = sample.sheets;
@@ -239,4 +249,37 @@ test("saved groups respect summary position, manual hides and filter choices", (
   assert.equal(mask[7], 0);
   assert.equal(mask[8], 1);
   assert.equal(hiddenMask(s, choices, new Set())[10], 1);
+});
+test("table and saved pivot styles respect headers, stripes, totals and explicit fills", () => {
+  const s = sample.sheets.at(-1),
+    p = sample.sheets[4];
+  const style = (sh, r, c) => tableStyle(sh, r, c, sample.styles[0]);
+  assert.equal(s.regions[0].name, "TableStyleMedium2");
+  assert.ok(style(s, 4, 2).font.bold);
+  assert.notEqual(style(s, 5, 2).bg, style(s, 6, 2).bg);
+  assert.equal(
+    tableStyle(s, 5, 2, { ...sample.styles[0], bg: "#abc" }).bg,
+    "#abc",
+  );
+  assert.equal(p.regions[0].specials.get(12), "totalRow");
+  assert.ok(style(p, 12, 2).font.bold);
+  assert.ok(style(p, 4, 2).bg);
+  assert.equal(style(p, 13, 2), sample.styles[0]);
+});
+test("zoom rounds accumulated dimensions, preserves explicit widths and skips hidden runs", () => {
+  const s = {
+    ...sheet,
+    defaultWidth: undefined,
+    defaultHeight: 15.25,
+    widths: new Map([[2, 8.7109375]]),
+    heights: new Map([[1, 30]]),
+  };
+  const mask = new Uint8Array(201);
+  mask[2] = 1;
+  for (const z of [0.75, 1, 1.25, 2]) {
+    const { x, y } = dimensions(s, z, 7, new Set([3]), mask);
+    assert.equal(x.start(4), Math.round(125 * z));
+    assert.equal(y.start(101), Math.round((40 + (98 * 15.25 * 4) / 3) * z));
+    assert.equal(y.size(2), 0);
+  }
 });

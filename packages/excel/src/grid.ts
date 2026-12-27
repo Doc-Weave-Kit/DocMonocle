@@ -107,7 +107,7 @@ export function grid(
     Math.max(
       0,
       ...Array.from("0123456789", (v) =>
-        Math.round(measure(v, fontCSS(book.styles[0].font, 1))),
+        Math.round(measure(v, fontCSS(book.normalFont, 1))),
       ),
     ) || 7;
   const images = new Map<Uint8Array, string>();

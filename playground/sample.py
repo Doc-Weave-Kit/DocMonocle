@@ -146,11 +146,11 @@ products = sorted(set(r[1] for r in orders))
 totals = [sum(r[4] for r in orders if r[1]==p) for p in products]
 pivot.set_column('A:A',25)
 pivot.set_column('B:B',18)
-pivot.write_row('A4',['Product','Sum of Units'],heading)
+pivot.write_row('A4',['Product','Sum of Units'])
 for i, (product, units) in enumerate(zip(products,totals)):
     pivot.write_row(i+4,0,[product,units])
-pivot.write('A12','Grand Total',sub)
-pivot.write('B12',sum(totals),style('#E5F2ED','#246752',align='right',font_size=10))
+pivot.write('A12','Grand Total')
+pivot.write('B12',sum(totals))
 c=make('bar')
 c.add_series({'name':['PivotChart',3,1],'categories':['PivotChart',4,0,10,0],
               'values':['PivotChart',4,1,10,1],'fill':{'color':colors[0]}})
@@ -170,7 +170,7 @@ formats.merge_range("A1:F1","Quarterly performance",title)
 formats.set_row(0,40)
 formats.merge_range("A2:F2","Sales by territory   /   FY 2026",sub)
 fields=["Territory","Sales","Score","Rating","Change","Status"]
-formats.write_row("A4",fields,heading)
+formats.add_table("A4:F12",{"style":"Table Style Medium 2","columns":[{"header":h} for h in fields]})
 for i,name in enumerate(["Toronto","Vancouver","Montreal","Ottawa","Calgary","Halifax","Quebec","Victoria"]):
     formats.write_row(i+4,0,[name,[42,55,40,87,60,29,71,97][i],(i*31+9)%100,(i*17+11)%100,i*4-12,"Review" if i<3 else "On track"])
 formats.conditional_format("B5:B12",dict(type="data_bar",bar_color="#4BACC6"))

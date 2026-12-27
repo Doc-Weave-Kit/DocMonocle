@@ -20,6 +20,17 @@ export function dimensions(
   hidden: Set<number>,
   excluded: Uint8Array,
 ) {
+  // Round boundaries after scaling to avoid accumulating per-cell zoom error.
+  function pixels() {
+    let total = 0;
+    return (px: number) => {
+      const before = Math.round(total);
+      total += Math.max(1, px * z);
+      return Math.round(total) - before;
+    };
+  }
+  const col = pixels(),
+    row = pixels();
   const x = new Axis(
     Math.min(
       16384,
@@ -33,25 +44,17 @@ export function dimensions(
     (i) => {
       if (hidden.has(i)) return 0;
       const width = sheet.widths.get(i) ?? sheet.defaultWidth;
-      return Math.max(
-        1,
-        Math.round(
-          (width === undefined
-            ? Math.round(8.43 * digit) + 5
-            : colWidth(width, digit)) * z,
-        ),
+      return col(
+        width === undefined
+          ? Math.round(8.43 * digit) + 5
+          : colWidth(width, digit),
       );
     },
   );
   const y = new Axis(Math.min(1048576, Math.max(sheet.count + 60, 200)), (i) =>
     excluded[i]
       ? 0
-      : Math.max(
-          1,
-          Math.round(
-            (((sheet.heights.get(i) ?? sheet.defaultHeight) * 4) / 3) * z,
-          ),
-        ),
+      : row(((sheet.heights.get(i) ?? sheet.defaultHeight) * 4) / 3),
   );
   return { x, y };
 }
@@ -150,3 +153,54 @@ export type Dispatch = (
   request: FilterRequest,
   callback: (result: Uint8Array | string[]) => void,
 ) => void;
+
+import type { Style, Edge } from "./model.js";
+export function tableStyle(sheet: Sheet, r: number, c: number, style: Style) {
+  const t = sheet.regions.find((t) => contains(t, r, c));
+  if (!t) return style;
+  const font: Font = {},
+    edges: Record<string, Edge> = {};
+  let bg: string | undefined;
+  function apply(key: string | undefined, row = false, col = false) {
+    const p = key && t!.rules[key];
+    if (!p) return;
+    Object.assign(font, p.font);
+    bg = p.bg ?? bg;
+    const e = p.edges;
+    for (const [side, edge] of Object.entries({
+      left: col || c === t!.c ? e.left : e.vertical,
+      right: col || c === t!.endC ? e.right : e.vertical,
+      top: row || r === t!.r ? e.top : e.horizontal,
+      bottom: row || r === t!.endR ? e.bottom : e.horizontal,
+    }))
+      if (edge) edges[side] = edge;
+  }
+  apply("wholeTable");
+  if (r >= t.dataRow && !t.specials.has(r)) {
+    if (t.cols && c >= t.dataCol)
+      apply(
+        (c - t.dataCol) % 2 ? "secondColumnStripe" : "firstColumnStripe",
+        false,
+        true,
+      );
+    if (t.rows)
+      apply((r - t.dataRow) % 2 ? "secondRowStripe" : "firstRowStripe", true);
+  }
+  if (t.first && c < (t.pivot ? t.dataCol : t.c + 1))
+    apply(t.pivot ? "firstRowSubheading" : "firstColumn", false, true);
+  if (t.last && c === t.endC) apply("lastColumn", false, true);
+  if (r < t.dataRow && t.headers) {
+    apply("headerRow", true);
+    if (c === t.c) apply("firstHeaderCell", true, true);
+  }
+  apply(t.specialCols.get(c), false, true);
+  apply(t.specials.get(r), true);
+  return {
+    ...style,
+    font: style.customFont
+      ? { ...font, ...style.font }
+      : { ...style.font, ...font },
+    bg: style.bg ?? bg,
+    edges: { ...edges, ...style.edges },
+  };
+}

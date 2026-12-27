@@ -11,6 +11,7 @@ export interface Font {
 }
 export type Edge = { type: string; color: string };
 export interface Style {
+  customFont?: boolean;
   font: Font;
   bg?: string;
   edges: Record<string, Edge>;
@@ -56,6 +57,7 @@ export type Filter = Range & {
 export interface Sheet {
   name: string;
   warnings: Set<string>;
+  regions: import("./tables.js").Region[];
   groups: import("./outline.js").Group[];
   groupedRows: Set<number>;
   groupedCols: Set<number>;
@@ -80,6 +82,7 @@ export interface Sheet {
   pictures: (Anchor & { data: Uint8Array; mime: string })[];
 }
 export interface Book {
+  normalFont: Font;
   styles: Style[];
   sheets: Sheet[];
   active: number;

@@ -109,7 +109,10 @@ export function drawings(
             : outer;
         if (!anchor || yes(anchor.find("cNvPr")?.a.hidden)) continue;
         const box = placement(anchor);
-        if (!box) continue;
+        if (!box) {
+          sheet.warnings.add("Some drawing positions are unsupported.");
+          continue;
+        }
         const chart = anchor.find("chart") ?? anchor.find("chartEx");
         const image = anchor.find("blip");
         const link = links.get(chart?.a["r:id"] ?? image?.a["r:embed"] ?? "");
@@ -127,13 +130,19 @@ export function drawings(
           sheet.charts.push({ ...box, preview });
         } else if (link && !link.external && image) {
           const data = parts.get(link.target);
-          if (!data || !/\.(png|jpe?g)$/i.test(link.target)) continue;
+          if (!data || !/\.(png|jpe?g)$/i.test(link.target)) {
+            sheet.warnings.add("Some images could not be displayed.");
+            continue;
+          }
           sheet.pictures.push({
             ...box,
             data,
             mime: /png$/i.test(link.target) ? "image/png" : "image/jpeg",
           });
-        } else continue;
+        } else {
+          sheet.warnings.add("Some drawing objects could not be displayed.");
+          continue;
+        }
         // Include drawings beyond the used cell range in the native scroll extent.
         sheet.count = Math.min(
           1048576,

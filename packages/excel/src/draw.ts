@@ -1,6 +1,6 @@
 import type { chartLayer } from "../../charts/src/render.js";
 import { svg, wrapLines, type Axis } from "../../rendering/src/index.js";
-import { contains, fontCSS, type Choices } from "./layout.js";
+import { tableStyle, contains, fontCSS, type Choices } from "./layout.js";
 import {
   label,
   type Sheet,
@@ -292,6 +292,8 @@ export function pane(
   function paint(r: number, c: number, m?: Range) {
     const cell = sheet.rows.get(r)?.get(c);
     let style = styles[cell?.style ?? 0] ?? styles[0];
+    const original = style;
+    if (sheet.regions.length) style = tableStyle(sheet, r, c, style);
     const effect = cell?.effect;
     if (effect)
       style = {
@@ -314,7 +316,7 @@ export function pane(
             r === f.r && c >= f.c && c <= f.endC && !f.disabled.includes(c),
         )
       : -1;
-    if (!cell && !m && fi < 0) return;
+    if (!cell && !m && fi < 0 && style === original) return;
     if (m || style.bg)
       bg.append(
         svg("rect", {
