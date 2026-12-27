@@ -1,0 +1,38 @@
+import type { Sheet } from "./model.js";
+export function emptySheet(
+  name: string,
+  chartSheet = false,
+  deferred = false,
+): Sheet {
+  return {
+    name,
+    warnings: new Set(),
+    groups: [],
+    regions: [],
+    groupedRows: new Set(),
+    groupedCols: new Set(),
+    showOutline: true,
+    rows: new Map(),
+    cols: 1,
+    usedRows: 1,
+    usedCols: 1,
+    count: 1,
+    heights: new Map(),
+    automatic: new Set(),
+    widths: new Map(),
+    defaultHeight: 15,
+    hiddenRows: new Set(),
+    hiddenCols: new Set(),
+    merges: [],
+    filters: [],
+    freezeX: 0,
+    freezeY: 0,
+    grid: true,
+    truncated: false,
+    pictures: [],
+    shapes: [],
+    charts: [],
+    chartSheet,
+    deferred,
+  };
+}

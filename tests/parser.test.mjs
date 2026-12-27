@@ -471,3 +471,78 @@ test("cross-sheet sparklines use raw data even in eager mode", () => {
     assert.equal(b.sheets.at(-1).rows.get(15).get(3).spark.values[0], 336);
   }
 });
+
+test("Formula links resolve after all rows, retain saved text and defer other sheets", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  const formulas = [
+    '"https://example.org","View"',
+    '"#Summary!A10","Go"',
+    "A2,B2",
+    '"https://example.org/"&B2,"Open"',
+    '"javascript:alert(1)","Bad"',
+    "A3,B2",
+    'INDIRECT("B2"),"Bad"',
+  ];
+  parts["xl/worksheets/sheet1.xml"] = strToU8(
+    '<worksheet><sheetData><row r="1">' +
+      formulas
+        .map(
+          (f) =>
+            '<c t="str"><f>HYPERLINK(' +
+            f.replaceAll("&", "&amp;") +
+            ")</f><v>Saved</v></c>",
+        )
+        .join("") +
+      '</row><row r="2"><c t="str"><v>https://example.net</v></c><c t="str"><v>docs</v></c></row></sheetData></worksheet>',
+  );
+  const session = openWorkbook(zipSync(parts).buffer),
+    book = session.read(),
+    row = book.sheets[0].rows.get(1);
+  assert.equal(row.get(1).link, "https://example.org");
+  assert.equal(row.get(2).jump.sheet, "Summary");
+  assert.equal(row.get(2).jump.area.r, 10);
+  assert.ok(book.sheets[1].deferred);
+  assert.equal(session.read(1).sheets[1].name, "Summary");
+  assert.equal(row.get(3).link, "https://example.net");
+  assert.equal(row.get(4).link, "https://example.org/docs");
+  for (const c of row.values()) assert.equal(c.text, "Saved");
+  for (let i = 5; i <= 7; i++) assert.equal(row.get(i).link, undefined);
+});
+test("CSV and TSV preserve exact fields, boundary quotes, encoding and limits", () => {
+  const csv = (s, options = {}) =>
+    parse(strToU8(s).buffer, { format: "csv", ...options }).sheets[0];
+  const s = csv(
+    '\ufeffId\tText\tExtra\r\n001\t"a,b""c\nd"\t\r\n=2+2\t12345678901234567890\t2026-01-02',
+    { csv: { header: true, freezeHeader: true, filters: true } },
+  );
+  assert.equal(s.freezeY, 1);
+  assert.equal(s.filters[0].endC, 3);
+  assert.equal(s.rows.get(2).get(2).text, 'a,b"c\nd');
+  assert.equal(s.rows.get(2).get(1).text, "001");
+  assert.deepEqual(
+    [...s.rows.get(3).values()].map((c) => c.text),
+    ["=2+2", "12345678901234567890", "2026-01-02"],
+  );
+  assert.equal(csv('a,b,\n"x\ny",2,\n3,4', { maxRows: 2 }).truncated, true);
+  assert.equal(csv("a,b,\r\n", { maxRows: 1 }).truncated, false);
+  assert.equal(csv("a,b,").cols, 3);
+  assert.equal(csv("a,b", { format: "tsv", csv: { delimiter: "\t" } }).cols, 1);
+  assert.equal(
+    csv('"' + "a".repeat(65534) + '""b"')
+      .rows.get(1)
+      .get(1)
+      .text.slice(-2),
+    '"b',
+  );
+  for (const encoding of ["gbk", "gb18030"])
+    assert.equal(
+      parse(Uint8Array.of(0xd6, 0xd0).buffer, {
+        format: "csv",
+        csv: { encoding },
+      })
+        .sheets[0].rows.get(1)
+        .get(1).text,
+      "中",
+    );
+  assert.throws(() => csv('"oops'), /Unterminated/);
+});

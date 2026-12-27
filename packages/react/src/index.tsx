@@ -20,7 +20,7 @@ export interface DocMonocleRef {
 }
 export interface DocMonocleProps {
   source?: Source | null;
-  type?: "xlsx";
+  type?: ExcelOptions["format"];
   excel?: ExcelOptions;
   zoom?: number;
   fonts?: Record<string, string>;

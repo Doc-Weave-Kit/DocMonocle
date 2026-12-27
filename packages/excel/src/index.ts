@@ -106,12 +106,27 @@ function parseAsync(
       stop();
       reject(Error("Could not transfer workbook"));
     };
-    const { mode, maxRows, formulaFallback, lazySheets, initialSheet } =
-      options;
+    const {
+      mode,
+      maxRows,
+      formulaFallback,
+      lazySheets,
+      initialSheet,
+      format,
+      csv,
+    } = options;
     worker.postMessage(
       {
         bytes,
-        options: { mode, maxRows, formulaFallback, lazySheets, initialSheet },
+        options: {
+          mode,
+          maxRows,
+          formulaFallback,
+          lazySheets,
+          initialSheet,
+          format,
+          csv,
+        },
       },
       [bytes],
     );
@@ -119,8 +134,8 @@ function parseAsync(
 }
 export function excel(options: ExcelPluginOptions = {}): Plugin<ExcelView> {
   return {
-    types: ["xlsx"],
-    async load(host, data, { signal, progress, zoom }) {
+    types: ["xlsx", "xlsb", "csv", "tsv"],
+    async load(host, data, { signal, progress, zoom, type }) {
       const fonts: FontFace[] = [];
       signal.addEventListener(
         "abort",
@@ -130,7 +145,14 @@ export function excel(options: ExcelPluginOptions = {}): Plugin<ExcelView> {
         { once: true },
       );
       const [{ book, dispatch, load }] = await Promise.all([
-        parseAsync(data, options, signal),
+        parseAsync(
+          data,
+          {
+            ...options,
+            format: (type as ExcelPluginOptions["format"]) ?? options.format,
+          },
+          signal,
+        ),
         ...Object.entries(options.fonts ?? {}).map(async ([name, url]) => {
           const face = await new FontFace(
             name,

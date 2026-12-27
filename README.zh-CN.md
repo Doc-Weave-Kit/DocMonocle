@@ -10,7 +10,7 @@
 
 ![示例工作簿](docs/preview.png)
 
-演示页默认打开示例工作簿。点击 **Open .xlsx** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
+演示页默认打开示例工作簿。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
 
 ## 运行示例
 
@@ -97,3 +97,8 @@ export function Preview({ file }: { file?: Source }) {
 - 暂不支持编辑、搜索、公式重算、加密文件、XLS、XLSB。只打开可信文件。
 
 运行 `npx playwright install chromium` 和 `npm test` 验证构建、解析和浏览器交互。
+
+
+## CSV / TSV
+
+根据文件名或 URL 扩展名选择解析器。传入字节时使用 `<DocMonocle type="csv" source={bytes} excel={{maxRows: 10000, csv: {header: true, freezeHeader: true, filters: true}}} />`。通过 `csv.delimiter` 指定逗号或制表符以覆盖自动检测。编码默认为 UTF-8，可通过 `csv.encoding` 选择 `gbk` 或 `gb18030`。可用 `autoWidth: false` 关闭自动列宽。默认最多预览 1 万行，含表头。组件默认不开启表头，演示页默认开启。字段始终为文本。XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部跳转，优先保留已保存的显示文本。

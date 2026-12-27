@@ -4,6 +4,7 @@ export interface Context {
   signal: AbortSignal;
   progress: (phase: Phase) => void;
   zoom: number;
+  type?: string;
 }
 export interface DocumentView {
   setZoom(value: number): void;
@@ -85,6 +86,18 @@ export function createViewer<T extends DocumentView>(
       const progress = (phase: Phase) => {
         if (!signal.aborted) options.onProgress?.(phase);
       };
+      const name =
+        typeof source === "string"
+          ? source.split(/[?#]/)[0]
+          : typeof File !== "undefined" && source instanceof File
+            ? source.name
+            : "";
+      const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase();
+      type =
+        type?.toLowerCase() ??
+        (ext && options.plugins.some((p) => p.types.includes(ext))
+          ? ext
+          : undefined);
       const plugin = type
         ? options.plugins.find((p) => p.types.includes(type.toLowerCase()))
         : options.plugins[0];
@@ -98,6 +111,7 @@ export function createViewer<T extends DocumentView>(
         progress("parsing");
         const loaded = await plugin.load(host, data, {
           signal,
+          type,
           progress,
           zoom,
         });

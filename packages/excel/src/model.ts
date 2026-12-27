@@ -41,6 +41,7 @@ export interface Cell {
   text: string;
   style: number;
   numeric?: boolean;
+  raw?: string;
   center?: boolean;
   runs?: Run[];
   color?: string;
@@ -97,7 +98,17 @@ export interface Book {
   sheets: Sheet[];
   active: number;
 }
+export interface DelimitedOptions {
+  delimiter?: "," | "\t" | "auto";
+  encoding?: "utf-8" | "gbk" | "gb18030";
+  header?: boolean;
+  freezeHeader?: boolean;
+  filters?: boolean;
+  autoWidth?: boolean;
+}
 export interface ParseOptions {
+  format?: "xlsx" | "xlsb" | "csv" | "tsv";
+  csv?: DelimitedOptions;
   mode?: "preview" | "full" | "auto";
   maxRows?: number;
   formulaFallback?: "formula" | "blank" | "warning";

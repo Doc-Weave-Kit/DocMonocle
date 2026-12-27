@@ -1,3 +1,6 @@
+import { hyperlink, external } from "./links.js";
+import { delimited } from "./delimited.js";
+import { emptySheet } from "./sheet.js";
 import { paper } from "./pages.js";
 import { table } from "./tables.js";
 import { readOutline } from "./outline.js";
@@ -55,6 +58,8 @@ export function openWorkbook(
     initialSheet?: string | number;
   } = {},
 ) {
+  if (options.format === "csv" || options.format === "tsv")
+    return { lazy: false, read: () => delimited(data, options) };
   const parts = unpack(data, options.lazySheets !== false);
   const path =
     [...relationships(parts, "").values()].find(
@@ -181,37 +186,7 @@ export function openWorkbook(
           : 1048576);
       if (!Number.isInteger(limit) || limit < 1)
         throw Error("maxRows must be a positive integer");
-      const sheet: Sheet = {
-        name: item.a.name,
-        warnings: new Set(),
-        groups: [],
-        regions: [],
-        groupedRows: new Set(),
-        groupedCols: new Set(),
-        showOutline: true,
-        rows: new Map(),
-        cols: 1,
-        usedRows: 1,
-        usedCols: 1,
-        count: 1,
-        heights: new Map(),
-        automatic: new Set(),
-        widths: new Map(),
-        defaultHeight: 15,
-        hiddenRows: new Set(),
-        hiddenCols: new Set(),
-        merges: [],
-        filters: [],
-        freezeX: 0,
-        freezeY: 0,
-        grid: true,
-        truncated: false,
-        pictures: [],
-        shapes: [],
-        charts: [],
-        chartSheet,
-        deferred: !loadNow,
-      };
+      const sheet = emptySheet(item.a.name, chartSheet, !loadNow);
       sheets.push(sheet);
       limitsBySheet.set(sheet, limit);
       loaders.set(sheet, () => {
@@ -234,6 +209,7 @@ export function openWorkbook(
           !loadNow ||
           hasRules(bytes, sparkMarker) ||
           hasRules(bytes);
+        const formulas = new Map<Cell, string>();
         const colStyles = new Map<number, number>();
         let rowNumber = 0,
           columnsVisited = 0;
@@ -283,6 +259,8 @@ export function openWorkbook(
               f = cell.one("f"),
               type = cell.a.t;
             const result: Cell = { style, text: v };
+            if (loadNow && f && /HYPERLINK\s*\(/i.test(f.text))
+              formulas.set(result, f.text);
             if (f && v === "") {
               sheet.warnings.add("Some formulas have no saved result.");
               result.formula = "=" + (f.text || "[shared formula]");
@@ -306,6 +284,7 @@ export function openWorkbook(
               Number.isFinite(+v)
             ) {
               result.numeric = true;
+              result.raw = v;
               if (recordNumbers) raw.set(result, +v);
               const code = styles[style]?.format ?? 0;
               try {
@@ -343,6 +322,17 @@ export function openWorkbook(
           seen.add(id);
         }
         if (!loadNow) return;
+        for (const [cell, expr] of formulas) {
+          const link = hyperlink(expr, sheet);
+          if (!link) continue;
+          if (cell.formula) {
+            cell.text = link.label;
+            delete cell.formula;
+          }
+          if (link.target.startsWith("#"))
+            jumps.push({ sheet, cell, value: link.target.slice(1) });
+          else cell.link = external(link.target);
+        }
         const printArea = workbook
           .one("definedNames")
           ?.children.find(
@@ -393,8 +383,7 @@ export function openWorkbook(
           const value = sheet.rows.get(r)?.get(c);
           if (value && node.a.location && !node.a["r:id"])
             jumps.push({ sheet, cell: value, value: node.a.location });
-          if (value && url && /^(https?:\/\/|mailto:)/i.test(url))
-            value.link = url;
+          if (value && url) value.link = external(url);
         }
         for (const rel of links.values()) {
           if (rel.external || !parts.has(rel.target)) continue;
