@@ -52,7 +52,7 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
         }
         sheet.widths.set(
           c,
-          Math.max(sheet.widths.get(c) ?? 10, Math.min(60, max + 3)),
+          Math.max(sheet.widths.get(c) ?? 10, Math.min(60, max + (header && r === 1 && cfg.filters ? 7 : 3))),
         );
       }
     }

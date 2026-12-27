@@ -53,6 +53,19 @@ await writeFile("dist/THIRD_PARTY_NOTICES.txt", licenses.join("\n\n"));
 for (const file of ["index.html", "sample.xlsx"]) {
   await copyFile("playground/" + file, "playground/dist/" + file);
 }
+await copyFile(
+  "tests/fixtures/sheetweave-pages.xlsb",
+  "playground/dist/sample.xlsb",
+);
+const rows = Array.from({ length: 60 }, (_, i) =>
+  ["TX-" + (i + 1), i % 2 ? "East" : "West", ((i + 1) / 100).toFixed(2)].join(
+    ",",
+  ),
+);
+await writeFile(
+  "playground/dist/sample.csv",
+  ["Key,Region,Amount", ...rows].join("\r\n"),
+);
 for (const name of ["react", "react-dom", "scheduler"]) {
   licenses.push(
     name + "\n" + (await readFile("node_modules/" + name + "/LICENSE", "utf8")),

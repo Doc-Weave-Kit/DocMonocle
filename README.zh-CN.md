@@ -10,7 +10,7 @@
 
 ![示例工作簿](docs/preview.png)
 
-演示页默认打开示例工作簿。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
+在演示页的 Sample 下拉框选择 XLSX、CSV 或 XLSB 即可切换内置样例。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
 
 ## 运行示例
 

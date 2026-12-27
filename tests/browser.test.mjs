@@ -368,6 +368,17 @@ test("Pages demo loads from a project path and opens local files without uploads
   await page.getByRole("tab", { name: "Orders" }).waitFor();
   assert.ok(network.includes("GET /DocMonocle/sample.xlsx"));
   await page.getByRole("tab", { name: "Summary" }).click();
+  const sample = page.getByRole("combobox", { name: "Sample format" });
+  await sample.selectOption({ label: "CSV" });
+  await page.getByRole("tab", { name: "CSV" }).waitFor();
+  await page.getByRole("grid").getByText("TX-1", { exact: true }).waitFor();
+  await sample.selectOption({ label: "XLSB" });
+  await page.getByRole("tab", { name: "Transactions 2" }).click();
+  await page.getByRole("grid").getByText("TX-21", { exact: true }).waitFor();
+  await sample.selectOption({ label: "XLSX" });
+  await page.getByRole("tab", { name: "Orders", selected: true }).waitFor();
+  assert.ok(network.includes("GET /DocMonocle/sample.xlsb"));
+  assert.ok(network.includes("GET /DocMonocle/sample.csv"));
   const before = network.slice();
   await page.locator('input[type="file"]').setInputFiles({
     name: "local.xlsx",

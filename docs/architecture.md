@@ -1,6 +1,6 @@
 # Viewer architecture
 
-DocMonocle ships one ESM package with three entry points. The implementation modules are isolated under packages/. The core and Excel entry points can be imported without mounting React. Keep adapters thin so Vue and AngularJS can use the same viewer.
+DocMonocle ships one ESM package with three entry points. The implementation modules are isolated under packages/. The core and Excel entry points can be imported without mounting React. Keep framework-specific code outside the format engines.
 
 ## Preview goals
 
@@ -39,4 +39,4 @@ The charts module separates series extraction, stack and scale calculations, and
 | PDF | page display lists | viewport, resource lifecycle |
 | Markdown | flowing blocks | lifecycle, HTML host |
 
-Add an independent model and renderer per format. Register a plugin with its own type identifiers. Keep sheet commands out of DocumentView. Future framework adapters should translate props, events and component cleanup into the core lifecycle. These planned plugins and adapters are not exported yet.
+Add an independent model and renderer per format. Register a plugin with its own type identifiers. Keep sheet commands out of DocumentView. These planned plugins are not exported yet.

@@ -7,6 +7,8 @@ export function server(base = "/") {
     const file = {
       "/": "index.html",
       "/app.js": "app.js",
+      "/sample.csv": "sample.csv",
+      "/sample.xlsb": "sample.xlsb",
       "/sample.xlsx": "sample.xlsx",
       "/excel-review.zip": "excel-review.zip",
     }["/" + req.url.slice(base.length)];

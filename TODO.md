@@ -16,4 +16,3 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 ## Future scope
 
 - [ ] Add separate Word, PowerPoint, PDF and Markdown plugins.
-- [ ] Add Vue and AngularJS adapters for the native viewer lifecycle.
