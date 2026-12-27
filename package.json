@@ -1,0 +1,54 @@
+{
+  "name": "@docmonocle/react",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Read-only SVG spreadsheet preview with a framework-independent TypeScript viewer",
+  "files": [
+    "dist",
+    "README.zh-CN.md",
+    "docs/preview.png"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/react/src/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/src/index.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./excel": {
+      "types": "./dist/excel/src/index.d.ts",
+      "import": "./dist/excel.js"
+    },
+    "./worker.js": "./dist/worker.js"
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node build.mjs",
+    "dev": "npm run build && node playground/serve.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "saxes": "6.0.0",
+    "ssf": "0.11.2"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "typescript": "5.8.3",
+    "esbuild": "0.25.8",
+    "prettier": "3.6.2",
+    "playwright": "1.55.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Doc-Weave-Kit/DocMonocle.git"
+  }
+}

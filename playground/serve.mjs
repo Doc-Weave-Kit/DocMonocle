@@ -1,0 +1,34 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+export function server() {
+  return createServer(async (req, res) => {
+    const file = {
+      "/": "index.html",
+      "/app.js": "dist/app.js",
+      "/sample.xlsx": "sample.xlsx",
+    }[req.url];
+    if (!file) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const bytes = await readFile(new URL(file, import.meta.url));
+      res.setHeader(
+        "Content-Type",
+        file.endsWith(".js")
+          ? "text/javascript"
+          : file.endsWith("html")
+            ? "text/html"
+            : "application/octet-stream",
+      );
+      res.end(bytes);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  server().listen(4173, "127.0.0.1", () =>
+    console.log("http://127.0.0.1:4173"),
+  );

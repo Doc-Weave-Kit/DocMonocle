@@ -1,0 +1,156 @@
+import { readFile } from "node:fs/promises";
+import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
+import { chromium } from "playwright";
+import { test } from "node:test";
+import { once } from "node:events";
+import { build } from "esbuild";
+import assert from "node:assert/strict";
+import { server } from "../playground/serve.mjs";
+
+test("React lifecycle, rendering and workbook controls", async (t) => {
+  const app = server().listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => app.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: process.env.CHROMIUM_FLAGS?.split(" "),
+  });
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 1440, height: 720 } });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.setDefaultTimeout(6000);
+  const bundle = await build({
+    stdin: {
+      contents: `
+ import React from 'react'
+ import {createRoot} from 'react-dom/client'
+ import {DocMonocle} from './dist/index.js'
+ const root=createRoot(document.querySelector('main')),ref=React.createRef()
+ window.events=[];window.viewer=ref
+ window.draw=(source,custom=false,excel)=>root.render(<DocMonocle ref={ref} source={source} height={500} excel={excel}
+ loadingIcon={custom?<i data-icon="custom">◇</i>:undefined}
+ loadingText={custom?<strong>Opening file</strong>:undefined}
+ onProgress={v=>events.push(v)} onReady={()=>events.push('mounted')} onError={()=>events.push('failed')}/>)
+ window.dispose=()=>root.unmount()
+ window.draw(null)
+ `,
+      loader: "jsx",
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    write: false,
+  });
+  await p.route("**/app.js", (route) =>
+    route.fulfill({
+      body: bundle.outputFiles[0].text,
+      contentType: "text/javascript",
+    }),
+  );
+  await p.goto("http://127.0.0.1:" + app.address().port);
+  const status = p.getByRole("status"),
+    grid = p.getByRole("grid");
+  await status.locator("svg").waitFor();
+  assert.match(await status.innerText(), /Loading/);
+  await p.route("**/slow.xlsx", async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.fulfill({ status: 500 }).catch(() => {});
+  });
+  await p.evaluate(() => draw("/slow.xlsx", true));
+  await status.locator("i[data-icon=custom]").waitFor();
+  assert.match(await status.innerText(), /Opening file/);
+  await p.evaluate(() => draw("/sample.xlsx", true));
+  await grid.waitFor();
+  await status.waitFor({ state: "detached" });
+  await p.waitForTimeout(700);
+  assert.deepEqual(await p.evaluate(() => events), [
+    "loading",
+    "loading",
+    "parsing",
+    "rendering",
+    "ready",
+    "mounted",
+  ]);
+  assert.equal(await p.getByRole("tab").count(), 2);
+  assert.equal(await p.locator("canvas").count(), 0);
+  assert.equal(await p.locator('[data-col="8"]').count(), 0);
+  assert.ok((await grid.textContent()).includes("$336.00"));
+  await p.locator('[data-filter="0"][data-column="3"]').click();
+  await p.getByLabel("(Select All)").uncheck();
+  await p.getByLabel("East", { exact: true }).check();
+  await p.getByRole("button", { name: "OK", exact: true }).click();
+  assert.equal(await p.locator('[data-row="5"]').count(), 0);
+  await p.evaluate(() => viewer.current.excel.selectRange("A4:B7"));
+  const copied = await grid.evaluate((el) => {
+    const data = new DataTransfer();
+    el.dispatchEvent(
+      new ClipboardEvent("copy", { clipboardData: data, cancelable: true }),
+    );
+    return data.getData("text/plain");
+  });
+  assert.equal(copied, "NW-8021\tDesk lamp\r\nNW-8024\tTravel case");
+  await p.evaluate(() => viewer.current.excel.clearFilters());
+  await p.locator('[data-col="2"]').click({ button: "right" });
+  await p.getByText("Hide B", { exact: true }).click();
+  assert.equal(await p.locator('[data-col="2"]').count(), 0);
+  await p.evaluate(() => {
+    viewer.current.excel.unhideColumn("B");
+    viewer.current.excel.scrollToCell("C77");
+  });
+  await p.locator('[data-row="77"]').waitFor();
+  assert.equal(await p.locator('[data-row="3"]').count(), 1);
+  assert.equal(await p.locator('[data-col="1"]').count(), 1);
+  await p.getByRole("tab", { name: "Summary" }).click();
+  assert.match(await grid.textContent(), /Monthly summary/);
+  await p.getByRole("tab", { name: "Orders" }).click();
+  await p.locator('[data-row="77"]').waitFor();
+  await p.evaluate(() => draw("/missing.xlsx"));
+  await p.getByRole("alert").waitFor();
+  assert.match(await p.getByRole("alert").innerText(), /404/);
+  await p.evaluate(async () => {
+    window.data = await (await fetch("/sample.xlsx")).arrayBuffer();
+    draw(data, false, { maxRows: 6 });
+  });
+  await p.getByText(/filters apply to loaded/).waitFor();
+  assert.ok(
+    await p.evaluate(
+      () => data.byteLength > 0 && viewer.current.excel.truncated,
+    ),
+  );
+  // Extend the actual package with 20k sparse rows and force a background filter.
+  const parts = unzipSync(await readFile("playground/sample.xlsx"));
+  const path = "xl/worksheets/sheet1.xml";
+  const extra = Array.from(
+    { length: 20000 },
+    (_, i) =>
+      '<row r="' +
+      (124 + i) +
+      '"><c r="C' +
+      (124 + i) +
+      '" t="inlineStr"><is><t>' +
+      (i % 2 ? "West" : "East") +
+      "</t></is></c></row>",
+  ).join("");
+  parts[path] = strToU8(
+    strFromU8(parts[path])
+      .replace("</sheetData>", extra + "</sheetData>")
+      .replace('ref="A3:I123"', 'ref="A3:I20123"'),
+  );
+  const large = Buffer.from(zipSync(parts));
+  await p.route("**/large.xlsx", (route) => route.fulfill({ body: large }));
+  await p.evaluate(() => draw("/large.xlsx"));
+  await p.locator('[data-filter="0"][data-column="3"]').click();
+  await p.getByLabel("(Select All)").uncheck();
+  await p.getByLabel("East", { exact: true }).check();
+  await p.getByRole("button", { name: "OK", exact: true }).click();
+  await p.locator('[data-row="5"]').waitFor({ state: "detached" });
+  await p.evaluate(() => viewer.current.excel.scrollToCell("A18000"));
+  await p.locator('[data-row="18000"]').waitFor();
+  assert.equal(await p.locator('[data-row="18001"]').count(), 0);
+  assert.ok((await grid.locator("text").count()) < 500);
+  await p.evaluate(() => draw(null, true));
+  await status.locator("i").waitFor();
+  await p.evaluate(() => dispose());
+  assert.equal(await grid.count(), 0);
+  assert.deepEqual(errors, []);
+});

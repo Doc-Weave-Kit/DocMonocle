@@ -1,0 +1,607 @@
+import { svg, measureText } from "../../rendering/src/index.js";
+import {
+  address,
+  label,
+  range,
+  type Book,
+  type ExcelOptions,
+  type Range,
+} from "./model.js";
+import {
+  hasLargeFilter,
+  filterValues,
+  type Dispatch,
+  dimensions,
+  fontCSS,
+  hiddenMask,
+  initial,
+  normalize,
+  contains,
+} from "./layout.js";
+import { headers, pane, type Scene } from "./draw.js";
+import { button, filterMenu, showMenu } from "./menus.js";
+export interface GridOptions extends ExcelOptions {
+  onSheetChange?: (name: string, index: number) => void;
+  onSelectionChange?: (a1: string) => void;
+}
+export function grid(
+  host: HTMLElement,
+  book: Book,
+  opt: GridOptions,
+  zoom: number,
+  dispatch: Dispatch,
+) {
+  const life = new AbortController(),
+    { signal } = life;
+  const frame = document.createElement("div"),
+    scroll = document.createElement("div"),
+    space = document.createElement("div"),
+    tabs = document.createElement("div");
+  frame.style.cssText =
+    'position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;font:13px "Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;color:#24282b';
+  host.append(frame);
+  scroll.style.cssText =
+    "flex:1;min-height:0;overflow:auto;position:relative;outline:none;overscroll-behavior:contain;overflow-anchor:none";
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "grid");
+  scroll.setAttribute("aria-label", "Excel worksheet");
+  const root = svg("svg", {
+    style:
+      "position:sticky;top:0;left:0;display:block;background:white;overflow:hidden;touch-action:pan-x pan-y",
+  });
+  space.append(root);
+  scroll.append(space);
+  frame.append(scroll);
+  tabs.style.cssText =
+    "display:flex;height:34px;background:#f3f4f5;align-items:stretch;flex:none;border-top:1px solid #ddd";
+  const strip = document.createElement("div");
+  strip.style.cssText =
+    "display:flex;overflow:auto;scrollbar-width:none;min-width:0";
+  strip.setAttribute("role", "tablist");
+  if (opt.showSheetTabs !== false) {
+    const prev = button("‹", () => strip.scrollBy(-140, 0)),
+      next = button("›", () => strip.scrollBy(140, 0));
+    prev.setAttribute("aria-label", "Scroll tabs left");
+    next.setAttribute("aria-label", "Scroll tabs right");
+    tabs.append(prev, next, strip);
+    frame.append(tabs);
+  }
+  const notice = document.createElement("span");
+  notice.style.cssText =
+    "margin-left:auto;align-self:center;padding:0 10px;color:#835507;white-space:nowrap;font-size:12px";
+  tabs.append(notice);
+  const measure = measureText(frame);
+  const digit =
+    Math.max(
+      0,
+      ...Array.from("0123456789", (v) =>
+        Math.round(measure(v, fontCSS(book.styles[0].font, 1))),
+      ),
+    ) || 7;
+  const images = new Map<Uint8Array, string>();
+  function image(bytes: Uint8Array, mime: string) {
+    let url = images.get(bytes);
+    if (!url) {
+      url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: mime }),
+      );
+      images.set(bytes, url);
+    }
+    return url;
+  }
+  function fresh(sheet: Book["sheets"][number]) {
+    return {
+      revision: 0,
+      mask: hiddenMask(sheet, [], new Set()),
+      hidden: new Set(sheet.hiddenCols),
+      choices: initial(sheet),
+      changed: new Set<number>(),
+      selection: undefined as Range | undefined,
+      left: 0,
+      top: 0,
+    };
+  }
+  const states = book.sheets.map(fresh);
+  let index = book.active,
+    sheet = book.sheets[index],
+    state = states[index];
+  let z = 1,
+    L = 0,
+    T = 0,
+    fx = 0,
+    fy = 0,
+    sx = 1,
+    sy = 1,
+    raf = 0,
+    scene: Scene;
+  let closeMenu: (() => void) | undefined;
+  function render() {
+    if (signal.aborted || !scene) return;
+    const W = scroll.clientWidth,
+      H = scroll.clientHeight;
+    root.setAttribute("width", String(W));
+    root.setAttribute("height", String(H));
+    sx = Math.max(
+      1,
+      (scene.x.total + L - W) / Math.max(1, scroll.scrollWidth - W),
+    );
+    sy = Math.max(
+      1,
+      (scene.y.total + T - H) / Math.max(1, scroll.scrollHeight - H),
+    );
+    const left = Math.round(scroll.scrollLeft * sx),
+      top = Math.round(scroll.scrollTop * sy);
+    scene.selection =
+      opt.enableSelection === false ? undefined : state.selection;
+    const target = svg("svg", { width: W, height: H });
+    const columns = [
+        [L, 0, fx],
+        [L + fx, left + fx, W - L - fx],
+      ],
+      rows = [
+        [T, 0, fy],
+        [T + fy, top + fy, H - T - fy],
+      ];
+    for (const [x, ox, width] of columns) {
+      for (const [y, oy, height] of rows)
+        pane(scene, target, { x, y, width, height }, ox, oy);
+      headers(target, scene.x, true, x, ox, width, T, scene.selection);
+    }
+    for (const [y, oy, height] of rows)
+      headers(target, scene.y, false, y, oy, height, L, scene.selection);
+    target.append(
+      svg("rect", {
+        x: 0,
+        y: 0,
+        width: L,
+        height: T,
+        fill: "#f2f3f4",
+        stroke: "#c9cdd1",
+        "data-corner": "1",
+      }),
+    );
+    if (L && T)
+      target.append(
+        svg("path", {
+          d: "M" + (L - 14) + " " + (T - 4) + "h10v-10Z",
+          fill: "#b6bac0",
+          "pointer-events": "none",
+        }),
+      );
+    if (fx)
+      target.append(
+        svg("path", { d: "M" + (L + fx) + " 0V" + H, stroke: "#85898d" }),
+      );
+    if (fy)
+      target.append(
+        svg("path", { d: "M0 " + (T + fy) + "H" + W, stroke: "#85898d" }),
+      );
+    root.replaceChildren(target);
+  }
+  function schedule() {
+    if (!raf)
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        render();
+      });
+  }
+  function layout() {
+    const mask = state.mask;
+    const { x, y } = dimensions(sheet, z, digit, state.hidden, mask);
+    L =
+      opt.showRowHeaders === false
+        ? 0
+        : Math.max(44, String(sheet.count).length * 8 + 12);
+    T = opt.showColumnHeaders === false ? 0 : 24;
+    fx = Math.min(
+      x.start(sheet.freezeX + 1),
+      Math.max(0, scroll.clientWidth - L - 32),
+    );
+    fy = Math.min(
+      y.start(sheet.freezeY + 1),
+      Math.max(0, scroll.clientHeight - T - 24),
+    );
+    scene = {
+      sheet,
+      x,
+      y,
+      z,
+      measure,
+      image,
+      styles: book.styles,
+      filters: opt.enableFilters === false ? undefined : state.choices,
+      grid:
+        typeof opt.showGridlines === "boolean" ? opt.showGridlines : sheet.grid,
+    };
+    space.style.width = "max(100%, " + Math.min(8000000, x.total + L) + "px)";
+    space.style.height = "max(100%, " + Math.min(8000000, y.total + T) + "px)";
+    render();
+  }
+  function selectSheet(id: string | number, notify = true) {
+    const n =
+      typeof id === "string" ? book.sheets.findIndex((s) => s.name === id) : id;
+    if (!Number.isInteger(n) || !book.sheets[n])
+      throw Error("Unknown worksheet: " + id);
+    closeMenu?.();
+    state.left = scroll.scrollLeft;
+    state.top = scroll.scrollTop;
+    index = n;
+    sheet = book.sheets[n];
+    state = states[n];
+    strip.replaceChildren(
+      ...book.sheets.map((s, i) => {
+        const el = button(s.name, () => selectSheet(i));
+        el.setAttribute("role", "tab");
+        el.setAttribute("aria-selected", String(i === n));
+        el.style.cssText +=
+          ";border-right:1px solid #ddd;min-width:72px;" +
+          (i === n
+            ? "font-weight:600;color:#107c41;background:white;box-shadow:inset 0 -3px #107c41"
+            : "");
+        return el;
+      }),
+    );
+    const active = strip.children[n] as HTMLElement | undefined;
+    if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - 60;
+    notice.textContent = sheet.truncated
+      ? "Preview · filters apply to loaded rows only"
+      : "";
+    if (opt.showSheetTabs === false && sheet.truncated) {
+      notice.style.cssText +=
+        ";position:absolute;bottom:0;right:0;background:#fff4d2";
+      frame.append(notice);
+    }
+    layout();
+    scroll.scrollTo(state.left, state.top);
+    render();
+    if (notify) opt.onSheetChange?.(sheet.name, index);
+  }
+  function choose(b: Range) {
+    if (opt.enableSelection === false) return;
+    state.selection = b;
+    schedule();
+    const start = label(b.c) + b.r,
+      end = label(b.endC) + b.endR;
+    opt.onSelectionChange?.(start === end ? start : start + ":" + end);
+  }
+  function reveal(r: number, c: number, force = false) {
+    const { x, y } = scene;
+    function move(
+      a: typeof x,
+      id: number,
+      scrollPos: number,
+      frozen: number,
+      extent: number,
+      scale: number,
+    ) {
+      const p = a.start(id),
+        end = a.start(id + 1);
+      if (p < frozen) return scrollPos;
+      if (force || p < scrollPos * scale + frozen) return (p - frozen) / scale;
+      if (end > scrollPos * scale + extent) return (end - extent) / scale;
+      return scrollPos;
+    }
+    scroll.scrollTo(
+      move(x, c, scroll.scrollLeft, fx, scroll.clientWidth - L, sx),
+      move(y, r, scroll.scrollTop, fy, scroll.clientHeight - T, sy),
+    );
+    schedule();
+  }
+  function hit(e: PointerEvent | MouseEvent) {
+    const box = root.getBoundingClientRect(),
+      x = e.clientX - box.left - L,
+      y = e.clientY - box.top - T;
+    return {
+      r: Math.min(
+        scene.y.count,
+        scene.y.at(Math.max(0, y + (y < fy ? 0 : scroll.scrollTop * sy))),
+      ),
+      c: Math.min(
+        scene.x.count,
+        scene.x.at(Math.max(0, x + (x < fx ? 0 : scroll.scrollLeft * sx))),
+      ),
+    };
+  }
+  function menu(e: MouseEvent) {
+    const rect = frame.getBoundingClientRect();
+    closeMenu?.();
+    const popup = showMenu(
+      frame,
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+      signal,
+    );
+    closeMenu = popup.close;
+    return popup;
+  }
+  let drag: { r: number; c: number } | undefined;
+  root.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.button !== 0) return;
+      const target = e.target as Element;
+      const filter = target.closest<SVGElement>("[data-filter]"),
+        col = target.closest<SVGElement>("[data-col]"),
+        row = target.closest<SVGElement>("[data-row]");
+      if (filter) {
+        const i = Number(filter.dataset.filter),
+          c = Number(filter.dataset.column);
+        const popup = menu(e);
+        function populate(sorted: string[]) {
+          if (!popup.menu.isConnected) return;
+          popup.menu.replaceChildren();
+          filterMenu(
+            popup.menu,
+            sheet,
+            i,
+            c,
+            state.choices[i],
+            sorted,
+            (values) => {
+              if (values) state.choices[i].set(c, values);
+              else state.choices[i].delete(c);
+              state.changed.add(i);
+              popup.close();
+              updateFilters();
+              scroll.focus({ preventScroll: true });
+            },
+            popup.close,
+          );
+        }
+        if (hasLargeFilter(sheet)) {
+          popup.menu.textContent = "Loading…";
+          dispatch(
+            {
+              sheet: index,
+              choices: state.choices,
+              changed: state.changed,
+              filter: i,
+              column: c,
+            },
+            (result) => {
+              if (Array.isArray(result)) populate(result);
+            },
+          );
+        } else populate(filterValues(sheet, i, c, state.choices[i]));
+        return;
+      }
+      if (target.closest("a") || opt.enableSelection === false) return;
+      scroll.focus({ preventScroll: true });
+      const p = hit(e);
+      if (col || row || target.closest("[data-corner]")) {
+        choose({
+          r: row ? p.r : 1,
+          c: col ? p.c : 1,
+          endR: row ? p.r : sheet.count,
+          endC: col ? p.c : sheet.cols,
+        });
+        return;
+      }
+      const m = sheet.merges.find((m) => contains(m, p.r, p.c));
+      choose(m ?? normalize(p, p));
+      if (e.pointerType !== "touch") {
+        drag = p;
+        root.setPointerCapture(e.pointerId);
+      }
+    },
+    { signal },
+  );
+  root.addEventListener(
+    "pointermove",
+    (e) => {
+      if (drag && e.buttons) {
+        const p = hit(e);
+        if (p.r !== drag.r || p.c !== drag.c) choose(normalize(drag, p));
+      }
+    },
+    { signal },
+  );
+  root.addEventListener(
+    "lostpointercapture",
+    () => {
+      drag = undefined;
+    },
+    { signal },
+  );
+  function hide(c: number) {
+    if (opt.allowHideColumns !== false) {
+      state.hidden.add(c);
+      layout();
+    }
+  }
+  function unhide(c?: number) {
+    if (opt.allowUnhideColumns !== false) {
+      if (c === undefined) state.hidden.clear();
+      else state.hidden.delete(c);
+      layout();
+    }
+  }
+  function updateFilters() {
+    const target = state,
+      revision = ++target.revision;
+    if (hasLargeFilter(sheet)) {
+      dispatch(
+        { sheet: index, choices: state.choices, changed: state.changed },
+        (result) => {
+          if (
+            target.revision !== revision ||
+            !(result instanceof Uint8Array) ||
+            signal.aborted
+          )
+            return;
+          target.mask = result;
+          if (state === target) layout();
+        },
+      );
+    } else {
+      state.mask = hiddenMask(sheet, state.choices, state.changed);
+      layout();
+    }
+  }
+  function clearFilters() {
+    state.choices.forEach((values, i) => {
+      if (!sheet.filters[i].unsupported) {
+        values.clear();
+        state.changed.add(i);
+      }
+    });
+    updateFilters();
+  }
+  function resetView() {
+    states[index] = state = fresh(sheet);
+    scroll.scrollTo(0, 0);
+    layout();
+  }
+  root.addEventListener(
+    "contextmenu",
+    (e) => {
+      const header = (e.target as Element).closest<SVGElement>("[data-col]");
+      if (!header) return;
+      e.preventDefault();
+      const c = Number(header.dataset.col),
+        popup = menu(e);
+      function item(text: string, fn: () => void) {
+        popup.menu.append(
+          button(text, () => {
+            popup.close();
+            fn();
+          }),
+        );
+      }
+      if (opt.allowHideColumns !== false)
+        item("Hide " + label(c), () => hide(c));
+      if (opt.allowUnhideColumns !== false && state.hidden.size)
+        item("Unhide all columns", () => unhide());
+      if (opt.enableFilters !== false && sheet.filters.length)
+        item("Clear filters", clearFilters);
+      item("Reset view", resetView);
+    },
+    { signal },
+  );
+  scroll.addEventListener(
+    "keydown",
+    (e) => {
+      if (opt.enableSelection === false) return;
+      const b = state.selection ?? range("A1");
+      const { x, y } = scene;
+      let r = b.r,
+        c = b.c;
+      switch (e.key) {
+        case "ArrowDown":
+          r = y.at(y.start(b.endR + 1));
+          break;
+        case "ArrowRight":
+          c = x.at(x.start(b.endC + 1));
+          break;
+        case "ArrowUp":
+          r = y.at(y.start(r) - 1);
+          break;
+        case "ArrowLeft":
+          c = x.at(x.start(c) - 1);
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+      if (!x.size(c) || !y.size(r)) return;
+      choose(
+        sheet.merges.find((m) => contains(m, r, c)) ??
+          normalize({ r, c }, { r, c }),
+      );
+      reveal(r, c);
+    },
+    { signal },
+  );
+  scroll.addEventListener(
+    "copy",
+    (e) => {
+      const b = state.selection;
+      if (!b || !e.clipboardData || opt.enableCopy === false) return;
+      if ((b.endR - b.r + 1) * (b.endC - b.c + 1) > 1000000) {
+        notice.textContent = "Copy limit: 1,000,000 cells";
+        return;
+      }
+      const rows: string[] = [];
+      for (let r = b.r; r <= b.endR; r++)
+        if (scene.y.size(r)) {
+          const line: string[] = [];
+          for (let c = b.c; c <= b.endC; c++)
+            if (scene.x.size(c)) {
+              const v = sheet.rows.get(r)?.get(c)?.text ?? "";
+              line.push(
+                /[\t\n\r"]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v,
+              );
+            }
+          rows.push(line.join("\t"));
+        }
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", rows.join("\r\n"));
+    },
+    { signal },
+  );
+  scroll.addEventListener(
+    "scroll",
+    () => {
+      closeMenu?.();
+      schedule();
+    },
+    { signal },
+  );
+  const observer = new ResizeObserver(() => layout());
+  function destroy() {
+    life.abort();
+    observer.disconnect();
+    cancelAnimationFrame(raf);
+    for (const url of images.values()) URL.revokeObjectURL(url);
+    frame.remove();
+  }
+  function setZoom(value: number) {
+    const next = Number.isFinite(value)
+      ? Math.max(0.25, Math.min(4, value))
+      : 1;
+    if (next !== z) {
+      z = next;
+      layout();
+    }
+  }
+  z = Number.isFinite(zoom) ? Math.max(0.25, Math.min(4, zoom)) : 1;
+  try {
+    selectSheet(opt.initialSheet ?? index, false);
+    observer.observe(scroll);
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+  return {
+    destroy,
+    setZoom,
+    selectSheet,
+    clearFilters,
+    resetView,
+    get activeSheet() {
+      return sheet.name;
+    },
+    get sheets() {
+      return book.sheets.map((s) => s.name);
+    },
+    get truncated() {
+      return sheet.truncated;
+    },
+    scrollToCell(s: string) {
+      const { r, c } = address(s);
+      reveal(r, c, true);
+    },
+    selectRange(s: string) {
+      const b = range(s);
+      choose(b);
+      reveal(b.r, b.c);
+      scroll.focus({ preventScroll: true });
+    },
+    hideColumn(s: string) {
+      hide(address(s + "1").c);
+    },
+    unhideColumn(s?: string) {
+      unhide(s ? address(s + "1").c : undefined);
+    },
+  };
+}

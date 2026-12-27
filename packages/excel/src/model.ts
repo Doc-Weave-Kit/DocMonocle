@@ -1,0 +1,124 @@
+export interface Font {
+  name?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  color?: string;
+}
+export type Edge = { type: string; color: string };
+export interface Style {
+  font: Font;
+  bg?: string;
+  edges: Record<string, Edge>;
+  format: number | string;
+  align?: string;
+  vertical?: string;
+  wrap?: boolean;
+  shrink?: boolean;
+  indent?: number;
+  rotation?: number;
+}
+export type Run = { text: string; font: Font };
+export interface Cell {
+  text: string;
+  style: number;
+  numeric?: boolean;
+  center?: boolean;
+  runs?: Run[];
+  color?: string;
+  link?: string;
+  formula?: string;
+}
+export interface Range {
+  r: number;
+  c: number;
+  endR: number;
+  endC: number;
+}
+export type Filter = Range & {
+  criteria: Map<number, string[]>;
+  unsupported: boolean;
+  disabled: number[];
+};
+export interface Sheet {
+  name: string;
+  rows: Map<number, Map<number, Cell>>;
+  cols: number;
+  count: number;
+  heights: Map<number, number>;
+  widths: Map<number, number>;
+  defaultHeight: number;
+  defaultWidth?: number;
+  hiddenRows: Set<number>;
+  hiddenCols: Set<number>;
+  merges: Range[];
+  filters: Filter[];
+  freezeX: number;
+  freezeY: number;
+  grid: boolean;
+  truncated: boolean;
+  pictures: {
+    r: number;
+    c: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    endR?: number;
+    endC?: number;
+    data: Uint8Array;
+    mime: string;
+  }[];
+}
+export interface Book {
+  styles: Style[];
+  sheets: Sheet[];
+  active: number;
+}
+export interface ParseOptions {
+  mode?: "preview" | "full" | "auto";
+  maxRows?: number;
+  formulaFallback?: "formula" | "blank" | "warning";
+}
+export interface ExcelOptions extends ParseOptions {
+  initialSheet?: string | number;
+  showSheetTabs?: boolean;
+  showRowHeaders?: boolean;
+  showColumnHeaders?: boolean;
+  showGridlines?: boolean | "auto";
+  enableFilters?: boolean;
+  enableSelection?: boolean;
+  enableCopy?: boolean;
+  allowHideColumns?: boolean;
+  allowUnhideColumns?: boolean;
+}
+export function label(n: number) {
+  let s = "";
+  while (n > 0) {
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+export function address(s: string) {
+  const m = /^\$?([A-Z]{1,3})\$?([1-9]\d{0,6})$/i.exec(s);
+  if (!m) throw Error("Invalid cell reference");
+  let c = 0;
+  for (const ch of m[1].toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64;
+  const r = Number(m[2]);
+  if (c > 16384 || r > 1048576) throw Error("Cell outside worksheet");
+  return { r, c };
+}
+export function range(s: string): Range {
+  const [a, b = a] = s.split(":"),
+    p = address(a),
+    q = address(b);
+  return {
+    r: Math.min(p.r, q.r),
+    c: Math.min(p.c, q.c),
+    endR: Math.max(p.r, q.r),
+    endC: Math.max(p.c, q.c),
+  };
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DocMonocle · Excel preview</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          sans-serif;
+        color: #172f2a;
+        background: #f4f6f5;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        padding: 0 clamp(8px, 3vw, 48px) 24px;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 20px 0;
+      }
+      strong {
+        font-size: 19px;
+        letter-spacing: -0.8px;
+      }
+      span.name {
+        color: #60716b;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      label.open {
+        margin-left: auto;
+        background: #13694b;
+        color: white;
+        padding: 9px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      label.open:focus-within {
+        outline: 2px solid #25a485;
+      }
+      input[type="file"] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .preview {
+        flex: 1;
+        border: 1px solid #d2dad7;
+        box-shadow: 0 4px 14px #142e2508;
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script src="/app.js"></script>
+  </body>
+</html>

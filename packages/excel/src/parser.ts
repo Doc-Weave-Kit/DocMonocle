@@ -1,0 +1,255 @@
+import { format } from "ssf";
+import {
+  xml,
+  relationships,
+  unpack,
+  yes,
+  clamp,
+  type Parts,
+  type Xml,
+} from "../../ooxml/src/index.js";
+import { parseStyles } from "./styles.js";
+import {
+  range,
+  address,
+  type Sheet,
+  type Cell,
+  type Book,
+  type ParseOptions,
+} from "./model.js";
+
+function filter(node: Xml, sheet: Sheet) {
+  if (!node.a.ref) return;
+  const area = range(node.a.ref),
+    criteria = new Map<number, string[]>(),
+    disabled: number[] = [];
+  let unsupported = false;
+  for (const col of node.all("filterColumn")) {
+    const c = area.c + Number(col.a.colId),
+      list = col.one("filters");
+    if (yes(col.a.hiddenButton) || col.a.showButton === "0") disabled.push(c);
+    if (list && !list.one("dateGroupItem")) {
+      const values = list.all("filter").map((v) => v.a.val);
+      if (yes(list.a.blank)) values.push("");
+      criteria.set(c, values);
+    } else if (col.children.length) unsupported = true;
+  }
+  sheet.filters.push({ ...area, criteria, unsupported, disabled });
+}
+function images(parts: Parts, path: string, sheet: Sheet) {
+  const links = relationships(parts, path);
+  for (const anchor of xml(parts.get(path)).children) {
+    const from = anchor.one("from"),
+      to = anchor.one("to"),
+      ext = anchor.one("ext");
+    const link = links.get(anchor.find("blip")?.a["r:embed"] ?? "");
+    if (!link || link.external || !from || (!to && !ext)) continue;
+    const data = parts.get(link.target);
+    if (!data || !/\.(png|jpe?g)$/i.test(link.target)) continue;
+    const val = (n: Xml | undefined, k: string) => Number(n?.one(k)?.text) || 0;
+    sheet.pictures.push({
+      r: val(from, "row") + 1,
+      c: val(from, "col") + 1,
+      x: val(from, "colOff") / 9525,
+      y: val(from, "rowOff") / 9525,
+      endR: to ? val(to, "row") + 1 : undefined,
+      endC: to ? val(to, "col") + 1 : undefined,
+      width: (to ? val(to, "colOff") : Number(ext?.a.cx)) / 9525,
+      height: (to ? val(to, "rowOff") : Number(ext?.a.cy)) / 9525,
+      data,
+      mime: /png$/i.test(link.target) ? "image/png" : "image/jpeg",
+    });
+  }
+}
+export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
+  const parts = unpack(data);
+  const path =
+    [...relationships(parts, "").values()].find(
+      (l) => l.kind === "officeDocument",
+    )?.target ?? "xl/workbook.xml";
+  if (!parts.has(path)) throw Error("Expected an unencrypted .xlsx workbook");
+  const workbook = xml(parts.get(path)),
+    rels = relationships(parts, path);
+  const date1904 = yes(workbook.one("workbookPr")?.a.date1904);
+  function part(type: string) {
+    return parts.get(
+      [...rels.values()].find((l) => l.kind === type)?.target ?? "",
+    );
+  }
+  const stylesXml = part("styles"),
+    theme = part("theme");
+  const { styles, string } = parseStyles(
+    stylesXml ? xml(stylesXml) : undefined,
+    theme ? xml(theme) : undefined,
+  );
+  const strings: ReturnType<typeof string>[] = [];
+  const sst = part("sharedStrings");
+  if (sst)
+    xml(sst, (n) => {
+      if (n.name !== "si") return false;
+      if (strings.length >= 1_000_000) throw Error("Too many shared strings");
+      strings.push(string(n));
+      return true;
+    });
+  const sheets: Sheet[] = [];
+  let active = 0,
+    cells = 0,
+    rows = 0;
+  const cfg = workbook.find("workbookView")?.a;
+  for (const [index, item] of (
+    workbook.one("sheets")?.all("sheet") ?? []
+  ).entries()) {
+    if (["hidden", "veryHidden"].includes(item.a.state)) continue;
+    const link = rels.get(item.a["r:id"]);
+    if (!link || link.kind !== "worksheet" || link.external) continue;
+    if (index === Number(cfg?.activeTab)) active = sheets.length;
+    const bytes = parts.get(link.target),
+      links = relationships(parts, link.target);
+    const limit =
+      options.maxRows ??
+      (options.mode === "preview" ||
+      (options.mode !== "full" && (bytes?.length ?? 0) > 16 * 1024 * 1024)
+        ? 10000
+        : 1048576);
+    if (!Number.isInteger(limit) || limit < 1)
+      throw Error("maxRows must be a positive integer");
+    const sheet: Sheet = {
+      name: item.a.name,
+      rows: new Map(),
+      cols: 1,
+      count: 1,
+      heights: new Map(),
+      widths: new Map(),
+      defaultHeight: 15,
+      hiddenRows: new Set(),
+      hiddenCols: new Set(),
+      merges: [],
+      filters: [],
+      freezeX: 0,
+      freezeY: 0,
+      grid: true,
+      truncated: false,
+      pictures: [],
+    };
+    const colStyles = new Map<number, number>();
+    let rowNumber = 0,
+      columnsVisited = 0;
+    const root = xml(bytes, (n) => {
+      const a = n.a;
+      if (n.name === "col") {
+        const start = clamp(+a.min, 1, 16384),
+          end = clamp(+a.max, start, 16384);
+        if ((columnsVisited += end - start + 1) > 100000)
+          throw Error("Too many column definitions");
+        for (let c = start; c <= end; c++) {
+          if (a.width !== undefined)
+            sheet.widths.set(c, clamp(+a.width, 0, 255));
+          if (yes(a.hidden) || a.width === "0") sheet.hiddenCols.add(c);
+          if (a.style) colStyles.set(c, +a.style);
+        }
+        return true;
+      }
+      if (n.name !== "row") return false;
+      const r = (rowNumber = Number(a.r) || rowNumber + 1);
+      if (r > limit) {
+        sheet.truncated = true;
+        return true;
+      }
+      if (++rows > 500000 || !Number.isInteger(r) || r < 1)
+        throw Error("Invalid or excessive row count");
+      sheet.count = Math.max(sheet.count, r);
+      if (a.ht !== undefined) sheet.heights.set(r, clamp(+a.ht, 0, 409));
+      if (yes(a.hidden) || a.ht === "0") sheet.hiddenRows.add(r);
+      const values = new Map<number, Cell>();
+      let c = 0;
+      for (const cell of n.all("c")) {
+        if (++cells > 1_000_000)
+          throw Error("Cell limit exceeded. Use preview mode with fewer rows.");
+        c = cell.a.r ? address(cell.a.r).c : c + 1;
+        sheet.cols = Math.max(c, sheet.cols);
+        const style = Number(cell.a.s ?? a.s ?? colStyles.get(c) ?? 0);
+        const v = cell.one("v")?.text ?? "",
+          f = cell.one("f"),
+          type = cell.a.t;
+        const result: Cell = { style, text: v };
+        if (f && v === "") {
+          result.formula = "=" + (f.text || "[shared formula]");
+          result.text =
+            options.formulaFallback === "blank"
+              ? ""
+              : options.formulaFallback === "warning"
+                ? "⚠"
+                : result.formula;
+        } else if (type === "s" && v !== "") Object.assign(result, strings[+v]);
+        else if (type === "inlineStr" && cell.one("is"))
+          Object.assign(result, string(cell.one("is")!));
+        else if (type === "b") {
+          result.text = yes(v) ? "TRUE" : "FALSE";
+          result.center = true;
+        } else if (type === "e") result.center = true;
+        else if ((!type || type === "n") && v !== "" && Number.isFinite(+v)) {
+          result.numeric = true;
+          const code = styles[style]?.format ?? 0;
+          try {
+            result.text = format(code, +v, { date1904 });
+          } catch {
+            result.text = v;
+          }
+          if (typeof code === "string") {
+            const sections = code.split(";");
+            const section =
+              sections[+v < 0 ? 1 : +v === 0 ? 2 : 0] ?? sections[0];
+            result.color =
+              /^\[(red|green|blue|white|black|magenta|yellow|cyan)\]/i.exec(
+                section,
+              )?.[1];
+          }
+        }
+        values.set(c, result);
+      }
+      if (values.size) sheet.rows.set(r, values);
+      return true;
+    });
+    const view = root.find("sheetView"),
+      pane = view?.one("pane")?.a;
+    sheet.grid = !["0", "false"].includes(view?.a.showGridLines ?? "");
+    if (pane?.state?.startsWith("frozen")) {
+      sheet.freezeX = clamp(Math.floor(+pane.xSplit), 0, 16383);
+      sheet.freezeY = clamp(Math.floor(+pane.ySplit), 0, 1048575);
+    }
+    const defaults = root.one("sheetFormatPr")?.a;
+    sheet.defaultHeight = clamp(
+      Number(defaults?.defaultRowHeight) || 15,
+      1,
+      409,
+    );
+    sheet.defaultWidth = +String(defaults?.defaultColWidth) || undefined;
+    for (const merge of root.one("mergeCells")?.children ?? []) {
+      const bounds = range(merge.a.ref);
+      if (bounds.r > limit) continue;
+      bounds.endR = Math.min(bounds.endR, limit);
+      sheet.merges.push(bounds);
+      sheet.cols = Math.max(sheet.cols, bounds.endC);
+      sheet.count = Math.max(sheet.count, bounds.endR);
+    }
+    const auto = root.one("autoFilter");
+    if (auto) filter(auto, sheet);
+    for (const node of root.one("hyperlinks")?.children ?? []) {
+      const { r, c } = range(node.a.ref),
+        url = links.get(node.a["r:id"])?.target;
+      const value = sheet.rows.get(r)?.get(c);
+      if (value && url && /^(https?:\/\/|mailto:)/i.test(url)) value.link = url;
+    }
+    for (const rel of links.values()) {
+      if (rel.external || !parts.has(rel.target)) continue;
+      if (rel.kind === "table") {
+        const auto = xml(parts.get(rel.target)).one("autoFilter");
+        if (auto) filter(auto, sheet);
+      }
+      if (rel.kind === "drawing") images(parts, rel.target, sheet);
+    }
+    sheets.push(sheet);
+  }
+  if (!sheets.length) throw Error("No visible worksheet found");
+  return { sheets, styles, active };
+}
