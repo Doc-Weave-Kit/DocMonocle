@@ -1,3 +1,4 @@
+import { conditional, hasRules } from "./conditional.js";
 import { drawings } from "./drawings.js";
 import { themeColors } from "../../charts/src/parser.js";
 import { format } from "ssf";
@@ -55,10 +56,11 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   const stylesXml = part("styles"),
     theme = part("theme");
   const themeXml = theme ? xml(theme) : undefined;
-  const { styles, string } = parseStyles(
+  const themeStyles = parseStyles(
     stylesXml ? xml(stylesXml) : undefined,
     themeXml,
   );
+  const { styles, string } = themeStyles;
   const strings: ReturnType<typeof string>[] = [];
   const sst = part("sharedStrings");
   if (sst)
@@ -104,6 +106,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       throw Error("maxRows must be a positive integer");
     const sheet: Sheet = {
       name: item.a.name,
+      warnings: new Set(),
       rows: new Map(),
       cols: 1,
       count: 1,
@@ -122,6 +125,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       charts: [],
       chartSheet: link.kind === "chartsheet",
     };
+    const recordNumbers = needsNumbers || hasRules(bytes);
     const colStyles = new Map<number, number>();
     let rowNumber = 0,
       columnsVisited = 0;
@@ -180,7 +184,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
         } else if (type === "e") result.center = true;
         else if ((!type || type === "n") && v !== "" && Number.isFinite(+v)) {
           result.numeric = true;
-          if (needsNumbers) raw.set(result, +v);
+          if (recordNumbers) raw.set(result, +v);
           const code = styles[style]?.format ?? 0;
           try {
             result.text = format(code, +v, { date1904 });
@@ -202,6 +206,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       if (values.size) sheet.rows.set(r, values);
       return true;
     });
+    conditional(root, sheet, themeStyles, raw, limit);
     const view = root.find("sheetView"),
       pane = view?.one("pane")?.a;
     sheet.grid = !["0", "false"].includes(view?.a.showGridLines ?? "");

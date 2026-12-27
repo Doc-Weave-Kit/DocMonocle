@@ -158,6 +158,24 @@ place(pivot,c,'D3','Units shipped')
 for i, row in enumerate(orders):
     data.write_row(i+1,10,[row[1],row[4]])
 data.write_row(0,10,['Product','Units'],heading)
+formats=book.add_worksheet("Formats")
+formats.hide_gridlines(2)
+formats.set_default_row(24)
+formats.set_column("A:A",22)
+formats.set_column("B:F",17)
+formats.merge_range("A1:F1","Quarterly performance",title)
+formats.set_row(0,40)
+formats.merge_range("A2:F2","Sales by territory   /   FY 2026",sub)
+fields=["Territory","Sales","Score","Rating","Change","Status"]
+formats.write_row("A4",fields,heading)
+for i,name in enumerate(["Toronto","Vancouver","Montreal","Ottawa","Calgary","Halifax","Quebec","Victoria"]):
+    formats.write_row(i+4,0,[name,[42,55,40,87,60,29,71,97][i],(i*31+9)%100,(i*17+11)%100,i*4-12,"Review" if i<3 else "On track"])
+formats.conditional_format("B5:B12",dict(type="data_bar",bar_color="#4BACC6"))
+formats.conditional_format("C5:C12",dict(type="3_color_scale"))
+formats.conditional_format("D5:D12",dict(type="icon_set",icon_style="3_arrows"))
+alert=book.add_format(dict(bg_color="#FCE3E1",font_color="#952E20",bold=True))
+formats.conditional_format("E5:E12",dict(type="cell",criteria="<",value=0,format=alert))
+formats.conditional_format("F5:F12",dict(type="text",criteria="containing",value="Review",format=alert))
 book.close()
 
 # Add a local pivot cache, table definition and chart binding to the saved report.

@@ -67,9 +67,38 @@ export function grid(
     tabs.append(prev, next, strip);
     frame.append(tabs);
   }
-  const notice = document.createElement("span");
+  const notice = button("", () => {
+    closeMenu?.();
+    const popup = showMenu(
+      frame,
+      frame.clientWidth - 320,
+      frame.clientHeight - 48,
+      signal,
+    );
+    closeMenu = popup.close;
+    popup.menu.style.width = "310px";
+    popup.menu.style.padding = "14px";
+    popup.menu.style.lineHeight = "1.5";
+    for (const line of [
+      ...messages(),
+      "Download the workbook and open it in Excel for the full view.",
+    ]) {
+      const p = document.createElement("div");
+      p.textContent = line;
+      popup.menu.append(p);
+    }
+  });
+  function messages() {
+    return [
+      ...(sheet.truncated
+        ? ["Preview · filters apply to loaded rows only"]
+        : []),
+      ...sheet.warnings,
+    ];
+  }
+  notice.type = "button";
   notice.style.cssText =
-    "margin-left:auto;align-self:center;padding:0 10px;color:#835507;white-space:nowrap;font-size:12px";
+    "margin-left:auto;align-self:center;padding:6px 10px;color:#835507;white-space:nowrap;font-size:12px;max-width:45%;text-overflow:ellipsis;overflow:hidden;cursor:pointer;border:0;background:#fff4d2";
   tabs.append(notice);
   const measure = measureText(frame);
   const charts = chartLayer(measure);
@@ -262,10 +291,14 @@ export function grid(
     );
     const active = strip.children[n] as HTMLElement | undefined;
     if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - 60;
+    notice.hidden = !messages().length;
     notice.textContent = sheet.truncated
-      ? "Preview · filters apply to loaded rows only"
-      : "";
-    if (opt.showSheetTabs === false && sheet.truncated) {
+      ? messages()[0]
+      : sheet.warnings.size
+        ? "Preview details (" + sheet.warnings.size + ")"
+        : "";
+    notice.title = messages().join("\n");
+    if (opt.showSheetTabs === false) {
       notice.style.cssText +=
         ";position:absolute;bottom:0;right:0;background:#fff4d2";
       frame.append(notice);
@@ -538,6 +571,8 @@ export function grid(
       const b = state.selection;
       if (!b || !e.clipboardData || opt.enableCopy === false) return;
       if ((b.endR - b.r + 1) * (b.endC - b.c + 1) > 1000000) {
+        sheet.warnings.add("Copy limit: 1,000,000 cells");
+        notice.hidden = false;
         notice.textContent = "Copy limit: 1,000,000 cells";
         return;
       }

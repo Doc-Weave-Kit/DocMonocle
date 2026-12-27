@@ -23,7 +23,15 @@ const [sheet, summary] = sample.sheets;
 test("XlsxWriter: visible sheets, shared strings, merges, frozen panes and formatting", () => {
   assert.deepEqual(
     sample.sheets.map((s) => s.name),
-    ["Orders", "Summary", "Charts", "Trends", "PivotChart", "Chart data"],
+    [
+      "Orders",
+      "Summary",
+      "Charts",
+      "Trends",
+      "PivotChart",
+      "Chart data",
+      "Formats",
+    ],
   );
   assert.equal(sheet.rows.get(1).get(1).text, "Wholesale orders");
   assert.equal(sheet.rows.get(4).get(4).text, "01 Dec 2026");
@@ -165,4 +173,41 @@ test("rejects Office encrypted containers and encrypted ZIP entries before parsi
   const bytes = new Uint8Array(file.slice(0));
   bytes[6] |= 1;
   assert.throws(() => parse(bytes.buffer), /Encrypted/);
+});
+function formatsWith(transform, options) {
+  const parts = unzipSync(new Uint8Array(file));
+  const path = "xl/worksheets/sheet8.xml";
+  parts[path] = strToU8(transform(strFromU8(parts[path])));
+  return parse(zipSync(parts).buffer, options).sheets.at(-1);
+}
+test("conditional formats use numeric values, text, interpolated stops and scoped previews", () => {
+  const s = sample.sheets.at(-1);
+  const row = s.rows.get(5);
+  assert.equal(s.warnings.size, 0);
+  assert.ok(row.get(2).effect.bar.end < s.rows.get(12).get(2).effect.bar.end);
+  assert.match(row.get(3).effect.bg, /^#[0-9a-f]{6}$/);
+  assert.equal(row.get(4).effect.icon.level, 0);
+  assert.equal(row.get(5).effect.font.bold, true);
+  assert.equal(row.get(6).effect.bg, "#fce3e1");
+  assert.equal(s.rows.get(12).get(5).effect, undefined);
+  const partial = parse(file, { maxRows: 6 }).sheets.at(-1);
+  assert.equal(partial.rows.get(5).get(2).effect, undefined);
+  assert.ok(partial.rows.get(5).get(5).effect);
+  assert.equal(partial.warnings.size, 1);
+});
+test("conditional priority overrides file order, stopIfTrue applies only to matches", () => {
+  const s = formatsWith((xml) =>
+    xml
+      .replace('priority="1"', 'priority="8"')
+      .replace('sqref="E5:E12"', 'sqref="B5:B12"')
+      .replace('priority="4"', 'priority="4" stopIfTrue="1"')
+      .replace("<formula>0</formula>", "<formula>50</formula>"),
+  );
+  assert.ok(s.rows.get(5).get(2).effect.bg);
+  assert.equal(s.rows.get(5).get(2).effect.bar, undefined);
+  assert.ok(s.rows.get(6).get(2).effect.bar);
+  const unknown = formatsWith((xml) =>
+    xml.replace('type="cellIs"', 'type="expression"'),
+  );
+  assert.equal(unknown.warnings.size, 1);
 });

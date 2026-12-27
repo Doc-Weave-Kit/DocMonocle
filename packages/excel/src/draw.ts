@@ -39,6 +39,66 @@ function intersects(a: Rect, b: Rect) {
     b.y < a.y + a.height
   );
 }
+function decorationIcon(
+  layer: SVGGElement,
+  b: Rect,
+  icon: NonNullable<NonNullable<Cell["effect"]>["icon"]>,
+  z: number,
+) {
+  const { set, level } = icon,
+    count = +set[0],
+    ratio = level / (count - 1);
+  const size = Math.min(16 * z, b.width, b.height);
+  const fill = set.endsWith("Gray")
+    ? "#737373"
+    : ratio < 0.3
+      ? "#d34338"
+      : ratio > 0.7
+        ? "#28a35c"
+        : "#edb928";
+  const g = svg("svg", {
+    x: b.x,
+    y: b.y + (b.height - size) / 2,
+    width: size,
+    height: size,
+    viewBox: "0 0 16 16",
+    "data-icon": set,
+  });
+  if (set.includes("Arrows"))
+    g.append(
+      svg("path", {
+        d: "M8 1L15 8H11V15H5V8H1Z",
+        fill,
+        stroke: "#555",
+        "stroke-width": 0.5,
+        transform: "rotate(" + 180 * (1 - ratio) + " 8 8)",
+      }),
+    );
+  else if (set.includes("Symbols")) {
+    if (set === "3Symbols")
+      g.append(svg("circle", { cx: 8, cy: 8, r: 7, fill }));
+    g.append(
+      svg("path", {
+        d: ["M5 5L11 11M5 11L11 5", "M8 4V9M8 10V12", "M3 8L7 11L12 5"][level],
+        fill: "none",
+        stroke: set === "3Symbols" ? "white" : fill,
+        "stroke-width": 2,
+      }),
+    );
+  } else
+    g.append(
+      svg("circle", {
+        cx: 8,
+        cy: 8,
+        r: 6,
+        fill,
+        stroke: set.endsWith("2") ? "#222" : "#777",
+        "stroke-width": set.endsWith("2") ? 2 : 0.5,
+      }),
+    );
+  layer.append(g);
+  return size;
+}
 function drawText(
   s: Scene,
   layer: SVGGElement,
@@ -122,7 +182,11 @@ function drawText(
       x,
       y: base,
       "text-anchor": mid ? "middle" : right ? "end" : "start",
-      fill: cell.color || f.color || (cell.link ? "#0563c1" : "#161616"),
+      fill:
+        cell.effect?.font?.color ||
+        cell.color ||
+        f.color ||
+        (cell.link ? "#0563c1" : "#161616"),
       "text-decoration": decoration(f.underline || !!cell.link, f.strike),
       textLength: shrink ? available : undefined,
       lengthAdjust: shrink ? "spacingAndGlyphs" : undefined,
@@ -227,7 +291,15 @@ export function pane(
   const pending = new Map<string, { line: number[]; edge: Edge }>();
   function paint(r: number, c: number, m?: Range) {
     const cell = sheet.rows.get(r)?.get(c);
-    const style = styles[cell?.style ?? 0] ?? styles[0];
+    let style = styles[cell?.style ?? 0] ?? styles[0];
+    const effect = cell?.effect;
+    if (effect)
+      style = {
+        ...style,
+        bg: effect.bg ?? style.bg,
+        font: { ...style.font, ...effect.font },
+        edges: { ...style.edges, ...effect.edges },
+      };
     const b = m
       ? box(s, m)
       : { x: x.start(c), y: y.start(r), width: x.size(c), height: y.size(r) };
@@ -251,6 +323,22 @@ export function pane(
           stroke: style.bg || (s.grid ? "#d9dce0" : "none"),
         }),
       );
+    if (effect?.bar) {
+      const { start, end, color } = effect.bar;
+      const width = Math.max(0, b.width - 4 * z);
+      bg.append(
+        svg("rect", {
+          x: l + 2 * z + start * width,
+          y: t + 2 * z,
+          width: width * (end - start),
+          height: Math.max(0, b.height - 4 * z),
+          fill: color,
+          "fill-opacity": 0.72,
+          "data-bar": "1",
+        }),
+      );
+    }
+    const inset = effect?.icon ? decorationIcon(bg, b, effect.icon, z) : 0;
     const sides: Record<string, number[]> = {
       left: [l, t, l, h],
       top: [l, t, w, t],
@@ -273,8 +361,8 @@ export function pane(
         pending.set(key, { line, edge });
     }
     const button = fi >= 0 ? Math.min(17 * z, b.width, b.height) : 0;
-    if (cell?.text) {
-      const clip = { ...b, width: b.width - button };
+    if (cell?.text && !effect?.hideValue) {
+      const clip = { ...b, x: b.x + inset, width: b.width - button - inset };
       if (
         !m &&
         !button &&
@@ -300,7 +388,7 @@ export function pane(
           words,
           cell,
           style,
-          { ...b, width: b.width - button },
+          { ...b, x: b.x + inset, width: b.width - button - inset },
           clip,
         );
     }

@@ -23,7 +23,16 @@ export interface Style {
   rotation?: number;
 }
 export type Run = { text: string; font: Font };
+export interface Effect {
+  font?: Font;
+  bg?: string;
+  edges?: Record<string, Edge>;
+  bar?: { start: number; end: number; color: string };
+  icon?: { set: string; level: number };
+  hideValue?: boolean;
+}
 export interface Cell {
+  effect?: Effect;
   text: string;
   style: number;
   numeric?: boolean;
@@ -46,6 +55,7 @@ export type Filter = Range & {
 };
 export interface Sheet {
   name: string;
+  warnings: Set<string>;
   rows: Map<number, Map<number, Cell>>;
   cols: number;
   count: number;

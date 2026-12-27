@@ -71,7 +71,7 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     "ready",
     "mounted",
   ]);
-  assert.equal(await p.getByRole("tab").count(), 6);
+  assert.equal(await p.getByRole("tab").count(), 7);
   assert.equal(await p.locator("canvas").count(), 0);
   assert.equal(await p.locator('[data-col="8"]').count(), 0);
   assert.ok((await grid.textContent()).includes("$336.00"));
@@ -149,6 +149,9 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.equal(await p.locator('[data-row="18001"]').count(), 0);
   assert.ok((await grid.locator("text").count()) < 500);
   await p.setViewportSize({ width: 1440, height: 900 });
+  await p.getByRole("tab", { name: "Formats" }).click();
+  assert.equal(await grid.locator("[data-icon]").count(), 8);
+  assert.equal(await grid.locator("[data-bar]").count(), 8);
   await p.getByRole("tab", { name: "Charts", exact: true }).click();
   assert.equal(await grid.locator("[data-chart]").count(), 4);
   assert.equal(await grid.locator("[data-issue]").count(), 0);

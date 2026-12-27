@@ -4,7 +4,7 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 
 ## P0 · Excel preview
 
-- [ ] P0.1 Conditional formatting. Comparisons, text rules, color scales, data bars, icon sets, priority and stopIfTrue.
+- [x] P0.1 Conditional formatting. Comparisons, text rules, color scales, data bars, icon sets, priority and stopIfTrue.
 - [ ] P0.2 Row and column outlines. Saved state, nested groups, expand and collapse without breaking filters.
 - [ ] P0.3 Excel Tables. Built-in styles, headers, banding, totals, emphasized columns.
 - [ ] P0.4 PivotTables. Saved report ranges, header and total styles, row and column bands. No refresh.
