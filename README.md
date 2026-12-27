@@ -84,12 +84,18 @@ const viewer = createViewer(document.querySelector<HTMLElement>("#preview")!, {
   plugins: [excel({ mode: "auto" })]
 })
 const sheet = await viewer.open("/sample.xlsx")
-sheet.selectSheet("Summary")
+await sheet.selectSheet("Summary")
 // On component unmount
 viewer.destroy()
 ```
 
 The core needs an empty, sized container. By default the bundle creates a Blob worker. For restrictive CSPs, serve the packaged `dist/worker.js` on your origin and pass `workerUrl="/worker.js"`. Embedded pictures use blob URLs.
+
+## Loading sheets
+
+The first visible or saved active sheet opens first unless you specify `initialSheet`. By default, the worker defers other worksheet XML until requested. Shared strings and styles are read up front. Uncached charts and sparklines can require additional sheet data. Visited sheets stay in the browser cache for the current document.
+
+Use `const ok = await ref.current.excel.selectSheet("Summary")` before calling commands on the destination. A superseded or failed switch resolves to false. An invalid name or index throws. `loadedSheets` lists cached sheets. Set `excel={{ lazySheets: false }}` for eager loading. Limits still apply across the workbook. See [Excel validation](docs/excel-validation.md) for test inputs and results.
 
 ## Keyboard shortcuts
 

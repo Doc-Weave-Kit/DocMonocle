@@ -60,6 +60,7 @@ export type Filter = Range & {
 };
 export interface Sheet {
   name: string;
+  deferred?: boolean;
   paper?: import("./pages.js").Paper;
   warnings: Set<string>;
   regions: import("./tables.js").Region[];
@@ -73,6 +74,7 @@ export interface Sheet {
   cols: number;
   count: number;
   heights: Map<number, number>;
+  automatic: Set<number>;
   widths: Map<number, number>;
   defaultHeight: number;
   defaultWidth?: number;
@@ -102,6 +104,7 @@ export interface ParseOptions {
 }
 export interface ExcelOptions extends ParseOptions {
   showPageBreaks?: boolean;
+  lazySheets?: boolean;
   initialSheet?: string | number;
   showSheetTabs?: boolean;
   showRowHeaders?: boolean;

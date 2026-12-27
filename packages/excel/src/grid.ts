@@ -2,7 +2,7 @@ import { navigate, extend, type Cursor } from "./navigation.js";
 import { paginate, breaks, type Pages } from "./pages.js";
 import { visibility } from "./outline.js";
 import { chartLayer } from "../../charts/src/render.js";
-import { svg, measureText } from "../../rendering/src/index.js";
+import { svg, measureText, wrapLines } from "../../rendering/src/index.js";
 import {
   address,
   label,
@@ -12,6 +12,7 @@ import {
   type Range,
 } from "./model.js";
 import {
+  richLines,
   hasLargeFilter,
   filterValues,
   type Dispatch,
@@ -34,6 +35,7 @@ export function grid(
   opt: GridOptions,
   zoom: number,
   dispatch: Dispatch,
+  load: (id: number) => Promise<Book["sheets"][number]>,
 ) {
   const life = new AbortController(),
     { signal } = life;
@@ -106,12 +108,17 @@ export function grid(
   const measure = measureText(frame);
   const charts = chartLayer(measure);
   const digit =
-    Math.max(
-      0,
-      ...Array.from("0123456789", (v) =>
-        Math.round(measure(v, fontCSS(book.normalFont, 1))),
-      ),
-    ) || 7;
+    // Excel uses a 7px maximum digit width for Calibri 11 at 96 dpi.
+    book.normalFont.name === "Calibri" &&
+    book.normalFont.size === 11 &&
+    !book.normalFont.bold
+      ? 7
+      : Math.max(
+          0,
+          ...Array.from("0123456789", (v) =>
+            Math.round(measure(v, fontCSS(book.normalFont, 1))),
+          ),
+        ) || 7;
   const images = new Map<Uint8Array, string>();
   function image(bytes: Uint8Array, mime: string) {
     let url = images.get(bytes);
@@ -182,6 +189,55 @@ export function grid(
       top = Math.round(scroll.scrollTop * sy);
     scene.selection =
       opt.enableSelection === false ? undefined : state.selection;
+    if (sheet.automatic.size) {
+      const ids = [
+        ...scene.y.visible(0, fy),
+        ...scene.y.visible(top + fy, top + H),
+      ];
+      let grew = false;
+      for (const r of ids) {
+        if (!sheet.automatic.delete(r)) continue;
+        let height = sheet.defaultHeight;
+        for (const [c, cell] of sheet.rows.get(r) ?? []) {
+          const style = book.styles[cell.style];
+          if (
+            !style?.wrap ||
+            !scene.x.size(c) ||
+            !cell.text ||
+            style.rotation ||
+            sheet.merges.some((m) => contains(m, r, c))
+          )
+            continue;
+          const width = Math.max(
+            1,
+            scene.x.size(c) / z - 4 - (style.indent ?? 0) * 10,
+          );
+          const font = fontCSS(style.font, 1);
+          const pixels = cell.runs
+            ? richLines(cell.runs, style.font, 1, width, measure).reduce(
+                (v, l) => v + l.height,
+                0,
+              )
+            : ((wrapLines(cell.text, width, (s) => measure(s, font)).length *
+                (style.font.size ?? 11) *
+                4) /
+                3) *
+              1.16;
+          height = Math.max(
+            height,
+            Math.min(409, Math.ceil((pixels + 2) * 0.75)),
+          );
+        }
+        if (height > sheet.defaultHeight) {
+          sheet.heights.set(r, height);
+          grew = true;
+        }
+      }
+      if (grew) {
+        layout();
+        return;
+      }
+    }
     const target = svg("svg", { width: W, height: H });
     charts.begin();
     if (sheet.chartSheet) {
@@ -376,12 +432,60 @@ export function grid(
       : "max(100%, " + Math.min(8000000, y.total + T) + "px)";
     render();
   }
+  const loading = document.createElement("div");
+  loading.setAttribute("role", "status");
+  loading.style.cssText =
+    "position:absolute;top:8px;right:12px;max-width:80%;background:#fff;padding:8px 14px;border:1px solid #ddd;box-shadow:0 2px 6px #0001;z-index:1";
+  loading.hidden = true;
+  frame.append(loading);
+  const inFlight = new Map<number, Promise<void>>();
+  let revision = 0;
   function selectSheet(id: string | number, notify = true) {
     const n =
       typeof id === "string" ? book.sheets.findIndex((s) => s.name === id) : id;
     if (!Number.isInteger(n) || !book.sheets[n])
       throw Error("Unknown worksheet: " + id);
     closeMenu?.();
+    const token = ++revision;
+    loading.hidden = true;
+    scroll.removeAttribute("aria-busy");
+    if (book.sheets[n].deferred) {
+      scroll.setAttribute("aria-busy", "true");
+      loading.textContent = "Loading " + book.sheets[n].name + "…";
+      loading.hidden = false;
+      let task = inFlight.get(n);
+      if (!task) {
+        task = load(n)
+          .then((s) => {
+            if (signal.aborted) return;
+            book.sheets[n] = s;
+            states[n] = fresh(s);
+          })
+          .finally(() => inFlight.delete(n));
+        inFlight.set(n, task);
+      }
+      return task.then(
+        () => {
+          if (token !== revision || signal.aborted) return false;
+          loading.hidden = true;
+          scroll.removeAttribute("aria-busy");
+          activate(n, notify);
+          return true;
+        },
+        () => {
+          if (token === revision && !signal.aborted) {
+            scroll.removeAttribute("aria-busy");
+            loading.textContent =
+              "This worksheet could not be previewed. Download the workbook to view it in Excel.";
+          }
+          return false;
+        },
+      );
+    }
+    activate(n, notify);
+    return Promise.resolve(true);
+  }
+  function activate(n: number, notify: boolean) {
     state.left = scroll.scrollLeft;
     state.top = scroll.scrollTop;
     index = n;
@@ -389,7 +493,10 @@ export function grid(
     state = states[n];
     strip.replaceChildren(
       ...book.sheets.map((s, i) => {
-        const el = button(s.name, () => selectSheet(i));
+        const el = button(s.name, () => {
+          selectSheet(i);
+          scroll.focus({ preventScroll: true });
+        });
         el.title = s.name;
         el.setAttribute("role", "tab");
         el.setAttribute("aria-selected", String(i === n));
@@ -511,10 +618,17 @@ export function grid(
       const jump = target.closest<SVGElement>("[data-jump]");
       if (jump) {
         const { sheet: name, area } = JSON.parse(jump.dataset.jump!);
-        if (name !== sheet.name) selectSheet(name);
-        choose(area);
-        reveal(area.r, area.c, true);
-        scroll.focus({ preventScroll: true });
+        selectSheet(name, name !== sheet.name).then((ok) => {
+          if (!ok || sheet.name !== name || signal.aborted) return;
+          if (area.endR > sheet.count && sheet.truncated) {
+            loading.textContent = "This link is outside the loaded rows.";
+            loading.hidden = false;
+            return;
+          }
+          choose(area);
+          reveal(area.r, area.c, true);
+          scroll.focus({ preventScroll: true });
+        });
         return;
       }
       const group = target.closest<SVGElement>("[data-outline]");
@@ -850,6 +964,9 @@ export function grid(
     },
     get activeSheet() {
       return sheet.name;
+    },
+    get loadedSheets() {
+      return book.sheets.filter((s) => !s.deferred).map((s) => s.name);
     },
     get sheets() {
       return book.sheets.map((s) => s.name);

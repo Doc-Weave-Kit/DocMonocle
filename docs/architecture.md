@@ -17,7 +17,7 @@ The core owns transport, progress phases and plugin selection. It accepts a type
 
 ## Chart snapshots
 
-The worker resolves drawing anchors and chart relationships after all visible worksheets have been read. A worker-local weak map retains original numbers during parsing for workbooks with charts. It is not transferred to the browser. Charts with missing caches may use loaded A1 ranges, including references to later sheets. Saved PivotCharts use their series and category caches, without inflating pivotCacheRecords or executing queries.
+The worker resolves drawing anchors for the requested worksheet. Deferred worksheet entries retain compressed chunks until first access. Referenced numeric ranges can hydrate source cells without mounting their sheets. The browser caches visited sheets, discards stale activation requests and keeps view state per sheet. The worker releases its archive when all visible sheets have been visited. Large filter indexes stay available until the viewer closes. A worker-local weak map retains original numbers during parsing for workbooks with charts. It is not transferred to the browser. Charts with missing caches may use loaded A1 ranges, including references to later sheets. Saved PivotCharts use their series and category caches, without inflating pivotCacheRecords or executing queries.
 
 The charts module separates series extraction, stack and scale calculations, and SVG layout. It renders visible drawings only, reusing SVG nodes per frozen pane until the chart leaves the viewport. A rendering failure replaces the entire affected chart with a notice. Encrypted container detection runs before ZIP inflation.
 

@@ -1,7 +1,12 @@
 import { drawShape } from "./shapes.js";
 import { sparkline } from "./spark.js";
 import type { chartLayer } from "../../charts/src/render.js";
-import { svg, wrapLines, type Axis } from "../../rendering/src/index.js";
+import {
+  svg,
+  wrapLines,
+  type measureText,
+  type Axis,
+} from "../../rendering/src/index.js";
 import {
   richLines,
   tableStyle,
@@ -27,7 +32,7 @@ export interface Scene {
   grid: boolean;
   selection?: Range;
   filters?: Choices[];
-  measure: (s: string, font: string) => number;
+  measure: ReturnType<typeof measureText>;
   image: (bytes: Uint8Array, mime: string) => string;
 }
 type Rect = { x: number; y: number; width: number; height: number };
@@ -311,6 +316,18 @@ export function pane(
         .join("");
     bg.append(svg("path", { d, stroke: "#d9dce0", fill: "none" }));
   }
+  function* visibleText(): Generator<[string, string]> {
+    for (const r of rows) {
+      const row = sheet.rows.get(r);
+      if (!row) continue;
+      for (const c of cols) {
+        const cell = row.get(c);
+        if (cell?.text && !cell.runs && !cell.effect)
+          yield [cell.text, fontCSS((styles[cell.style] ?? styles[0]).font, z)];
+      }
+    }
+  }
+  s.measure.batch(visibleText());
   const merged = sheet.merges.filter((m) => intersects(bounds, box(s, m)));
   const pending = new Map<string, { line: number[]; edge: Edge }>();
   function paint(r: number, c: number, m?: Range) {
@@ -334,12 +351,13 @@ export function pane(
       t = b.y,
       h = t + b.height,
       w = l + b.width;
-    const fi = s.filters
-      ? sheet.filters.findIndex(
-          (f) =>
-            r === f.r && c >= f.c && c <= f.endC && !f.disabled.includes(c),
-        )
-      : -1;
+    const fi =
+      s.filters && w > left
+        ? sheet.filters.findIndex(
+            (f) =>
+              r === f.r && c >= f.c && c <= f.endC && !f.disabled.includes(c),
+          )
+        : -1;
     if (!cell && !m && fi < 0 && style === original) return;
     if (m || style.bg)
       bg.append(
@@ -477,9 +495,16 @@ export function pane(
     // Include the nearest occupied cell to the left for text spilling into the viewport.
     const values = sheet.rows.get(r);
     let previous = 0;
-    if (values && cols[0] > 1)
+    if (values && cols[0] > sheet.freezeX + 1)
       for (const [c, cell] of values)
-        if (c < cols[0] && c > previous && cell.text && x.size(c)) previous = c;
+        if (
+          c > sheet.freezeX &&
+          c < cols[0] &&
+          c > previous &&
+          cell.text &&
+          x.size(c)
+        )
+          previous = c;
     for (const c of previous ? [previous, ...cols] : cols)
       if (!merged.some((m) => contains(m, r, c))) paint(r, c);
   }

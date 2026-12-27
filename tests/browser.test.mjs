@@ -73,9 +73,26 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     "mounted",
   ]);
   assert.equal(await p.getByRole("tab").count(), 7);
+  assert.deepEqual(await p.evaluate(() => viewer.current.excel.loadedSheets), [
+    "Orders",
+  ]);
+  assert.deepEqual(
+    await p.evaluate(async () => {
+      const v = viewer.current.excel;
+      const a = v.selectSheet("Summary"),
+        b = v.selectSheet("Orders");
+      return [await a, await b, v.activeSheet];
+    }),
+    [false, true, "Orders"],
+  );
+
   assert.equal(await p.locator("canvas").count(), 0);
   assert.equal(await p.locator('[data-col="8"]').count(), 0);
   assert.ok((await grid.textContent()).includes("$336.00"));
+  assert.equal(
+    await grid.locator('[data-filter="0"][data-column="1"]').count(),
+    1,
+  );
   await p.locator('[data-filter="0"][data-column="3"]').click();
   await p.getByLabel("(Select All)").uncheck();
   await p.getByLabel("East", { exact: true }).check();
@@ -102,9 +119,24 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.equal(await p.locator('[data-row="3"]').count(), 1);
   assert.equal(await p.locator('[data-col="1"]').count(), 1);
   await p.getByRole("tab", { name: "Summary" }).click();
+  await p
+    .getByRole("tab", { name: "Summary", selected: true, exact: true })
+    .waitFor();
   assert.match(await grid.textContent(), /Monthly summary/);
   await p.getByRole("tab", { name: "Orders" }).click();
+  await p
+    .getByRole("tab", { name: "Orders", selected: true, exact: true })
+    .waitFor();
   await p.locator('[data-row="77"]').waitFor();
+  await p.evaluate(async () => {
+    const v = viewer.current.excel;
+    await v.selectSheet("Formats");
+    v.selectRange("A15");
+  });
+  await grid.locator("[data-spark]").first().waitFor();
+  await grid.locator("[data-jump]").click();
+  await p.getByRole("tab", { name: "Summary", selected: true }).waitFor();
+  assert.equal(await p.evaluate(() => viewer.current.excel.selection.r), 1);
   await p.evaluate(() => draw("/missing.xlsx"));
   await p.getByRole("alert").waitFor();
   assert.match(await p.getByRole("alert").innerText(), /404/);
@@ -200,6 +232,9 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.ok((await grid.locator("text").count()) < 500);
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.getByRole("tab", { name: "Formats" }).click();
+  await p
+    .getByRole("tab", { name: "Formats", selected: true, exact: true })
+    .waitFor();
   assert.equal(await grid.locator("[data-icon]").count(), 8);
   assert.equal(await grid.locator("[data-bar]").count(), 8);
   await grid.locator('[data-col="2"]').click({ button: "right" });
@@ -232,6 +267,9 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   await grid.locator("[data-jump]").click();
   await p.getByRole("tab", { name: "Summary", selected: true }).waitFor();
   await p.getByRole("tab", { name: "Charts", exact: true }).click();
+  await p
+    .getByRole("tab", { name: "Charts", selected: true, exact: true })
+    .waitFor();
   assert.equal(await grid.locator("[data-chart]").count(), 4);
   assert.equal(await grid.locator("[data-issue]").count(), 0);
   assert.equal(
@@ -239,11 +277,17 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     24,
   );
   await p.getByRole("tab", { name: "PivotChart" }).click();
+  await p
+    .getByRole("tab", { name: "PivotChart", selected: true, exact: true })
+    .waitFor();
   assert.equal(
     await grid.locator('[data-pivot="true"] rect[data-value]').count(),
     7,
   );
   await p.getByRole("tab", { name: "Trends" }).click();
+  await p
+    .getByRole("tab", { name: "Trends", selected: true, exact: true })
+    .waitFor();
   assert.equal(await grid.locator('[data-kind="scatter"] circle').count(), 6);
   const mutated = unzipSync(await readFile("playground/sample.xlsx"));
   const a = "xl/charts/chart1.xml",
@@ -356,6 +400,7 @@ test("Pages demo loads from a project path and opens local files without uploads
   assert.equal(widths.at(-1), 200);
   const last = page.getByRole("tab", { name: long });
   await last.click();
+  await page.getByRole("tab", { name: long, selected: true }).waitFor();
   assert.equal(await last.getAttribute("title"), long);
   assert.equal(await last.getAttribute("aria-selected"), "true");
   assert.ok(

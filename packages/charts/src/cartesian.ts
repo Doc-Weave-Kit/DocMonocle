@@ -103,11 +103,19 @@ export function cartesian({ chart, box, measure, root }: Surface) {
         ? s.flatMap((a) => a.flatMap((p) => (p ? [p.to] : [])))
         : [],
     );
+    // Keep a little headroom above positive data on automatic value axes.
+    const peak = values.length ? Math.max(...values) : 0;
+    const auto =
+      !percentages &&
+      !scatter &&
+      spec?.max === undefined &&
+      peak > 0 &&
+      peak < Number.MAX_VALUE / 1.05;
     const domain = scale(
-      values,
+      auto ? [...values, peak * 1.05] : values,
       spec,
       true,
-      Math.max(2, Math.min(7, Math.floor(box.height / 42))),
+      Math.max(2, Math.min(8, Math.floor(box.height / 28))),
     );
     const fmt =
       spec?.format && spec.format !== "General"

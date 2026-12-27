@@ -1,4 +1,4 @@
-import { parse } from "./parser.js";
+import { openWorkbook } from "./parser.js";
 import {
   hiddenMask,
   filterValues,
@@ -8,6 +8,8 @@ import {
 import type { Sheet } from "./model.js";
 // Keep a compact text-only index only for worksheets with long filter ranges.
 const index = new Map<number, Sheet>();
+let session: ReturnType<typeof openWorkbook> | undefined;
+const visited = new Set<number>();
 self.onmessage = ({ data }) => {
   try {
     if (data.query) {
@@ -20,9 +22,14 @@ self.onmessage = ({ data }) => {
       self.postMessage({ id: data.id, result });
       return;
     }
-    const book = parse(data.bytes, data.options);
-    self.postMessage({ book });
+    if (data.bytes) session = openWorkbook(data.bytes, data.options);
+    const book = session!.read(data.load);
+    if (data.load !== undefined)
+      self.postMessage({ id: data.id, sheet: book.sheets[data.load] });
+    else self.postMessage({ book });
     book.sheets.forEach((sheet, i) => {
+      if (sheet.deferred) return;
+      visited.add(i);
       if (!hasLargeFilter(sheet)) return;
       sheet.pictures = [];
       sheet.charts = [];
@@ -33,6 +40,7 @@ self.onmessage = ({ data }) => {
       sheet.hiddenCols.clear();
       sheet.paper = undefined;
       sheet.merges = [];
+      sheet.automatic.clear();
       sheet.heights.clear();
       sheet.widths.clear();
       for (const [r, row] of sheet.rows) {
@@ -49,6 +57,7 @@ self.onmessage = ({ data }) => {
       }
       index.set(i, sheet);
     });
+    if (visited.size === book.sheets.length) session = undefined;
   } catch (error) {
     self.postMessage({
       id: data.id,

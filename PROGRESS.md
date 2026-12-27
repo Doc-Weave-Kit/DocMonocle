@@ -11,7 +11,7 @@ Baseline is main at 9f9b3f8. The [roadmap](TODO.md) defines P0 and P1. Finish P0
 
 ## Next
 
-Implement lazy worksheets, run the SheetWeave and browser benchmarks, then compare visual references.
+Run the matched Windows Excel comparison in docs/excel-validation.md. The current Linux environment cannot run desktop Excel. Review measured differences, especially clipping, line breaks and chart layout. Keep other document formats and adapters outside this round.
 
 ## Verification log
 
@@ -23,3 +23,4 @@ Implement lazy worksheets, run the SheetWeave and browser benchmarks, then compa
 - P1.8 · Print preview was removed at the user's request. Only optional page break lines remain, off by default. 24 tests passed, including manual breaks, scaled page bounds, threaded comments, arrow geometry, Normal style, table totals and unavailable destinations. Inspected the Formats worksheet and page breaks in Chromium. One rectangular area is supported and automatic boundaries are estimates.
 - Sheet tabs · npm test passed all 24 tests. Checked 390px and 1440px widths. Short, medium and long names measured 72, 108 and 200 CSS pixels on the mobile fixture. Labels stay within the tab, use ellipsis and preserve full text in title. Inspected the active tab after horizontal scrolling.
 - Excel keyboard · 24 tests passed, including directional selection reversal, Ctrl+End on truncated data, merged Home, hidden columns, tab switching and zoom. Browser-reserved shortcuts depend on the host.
+- Excel validation · npm test passed all 27 tests. Deferred worksheet inflation, first-visit parsing, races, per-tab caching, eager mode and cross-sheet sources were checked. SheetWeave fixtures and benchmark scripts are under tests. The 120,000-row first parse measured 2,188 ms / 200 MiB lazy versus 4,045 ms / 323 MiB eager. Four browser captures were compared with published examples. Windows capture is prepared but has not run. See [validation](docs/excel-validation.md).

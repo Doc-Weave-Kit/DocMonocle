@@ -52,6 +52,7 @@ export function references(
   raw: WeakMap<Cell, number>,
   styles: Style[],
   limit: Map<Sheet, number>,
+  ensure?: (sheet: Sheet) => void,
 ): Resolve {
   return (ref, numbers) => {
     const m =
@@ -64,6 +65,7 @@ export function references(
       ? sheets.find((s) => s.name.toLowerCase() === name)
       : owner;
     if (!source) fail("missing");
+    ensure?.(source);
     const b = range(m[3]);
     if (b.endC !== b.c && b.endR !== b.r) fail("layout");
     const count = Math.max(b.endR - b.r, b.endC - b.c) + 1;
@@ -97,10 +99,18 @@ export function drawings(
   limitsBySheet: Map<Sheet, number>,
   palette: string[],
   date1904: boolean,
+  budget = { used: 0 },
+  ensure?: (sheet: Sheet) => void,
 ) {
-  const budget = { used: 0 };
   for (const [sheet, paths] of targets) {
-    const resolve = references(sheets, sheet, raw, styles, limitsBySheet);
+    const resolve = references(
+      sheets,
+      sheet,
+      raw,
+      styles,
+      limitsBySheet,
+      ensure,
+    );
     for (const path of paths) {
       const links = relationships(parts, path);
       for (const outer of xml(parts.get(path)).children) {

@@ -26,19 +26,19 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 ## Excel completion
 
 - [x] Keyboard navigation, directional range selection and zoom.
-- [ ] Lazy worksheets with safe cross-sheet chart and sparkline references.
-- [ ] Real SheetWeave reports, drawing and high-cardinality filter benchmarks.
-- [ ] Excel visual reference comparisons and reproducible desktop capture.
+- [x] Lazy worksheets with safe cross-sheet chart and sparkline references.
+- [x] Real SheetWeave reports, drawing and high-cardinality filter benchmarks.
+- [x] Compare published Excel references and prepare a desktop capture harness. See [validation](docs/excel-validation.md).
 
 ## Excel fidelity
 
-- [ ] Compare chart geometry and labels against desktop Excel reference images. Extend date axes, multi-level category labels, custom themes and trendlines.
+- [ ] Extend chart comparisons beyond the clustered column example. Improve date axes, multi-level labels, custom themes and trendlines.
 
-- [ ] Capture reference Excel screenshots on matched fonts, scaling and OS. Compare dimensions, text clipping, wrapping, merged borders and frozen panes.
+- [ ] Run the desktop capture harness on Windows with matched Excel fonts and scaling. Compare dimensions, text clipping, wrapping, merged borders and frozen panes.
 - [ ] Improve automatic heights, rich text wrapping, rotated text, pattern fills, table themes and conditional formats.
 - [ ] Extend saved filters to date groups, custom conditions and top values. Validate mixed hidden and filtered rows across Excel producers.
-- [ ] Test SheetWeave reports, embedded drawings and high-cardinality filters with measured memory and frame times.
-- [ ] Explore lazy sheet loading, a paged row store and viewport recycling. Improve screen reader navigation.
+- [x] Test SheetWeave reports, embedded drawings and high-cardinality filters with measured memory and frame times.
+- [ ] Explore a paged row store and viewport recycling. Improve screen reader navigation.
 
 ## Other formats and adapters
 

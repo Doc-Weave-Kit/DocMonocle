@@ -14,6 +14,7 @@ const result = await build({
 });
 const {
   parse,
+  openWorkbook,
   tableStyle,
   paginate,
   richLines,
@@ -402,4 +403,71 @@ test("normal font, table totals and hidden destinations are independent of displ
   assert.equal(s.regions[0].specials.get(12), "totalRow");
   assert.equal(s.rows.get(14).get(1).jump, undefined);
   assert.ok([...s.warnings].some((w) => w.includes("internal links")));
+});
+test("defer inactive worksheet XML and resolve chart dependencies only when requested", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  parts["xl/worksheets/sheet2.xml"] = strToU8("<broken>");
+  const key = "xl/charts/chart2.xml";
+  parts[key] = strToU8(
+    strFromU8(parts[key]).replace(/<c:numCache>.*?<\/c:numCache>/gs, ""),
+  );
+  const session = openWorkbook(zipSync(parts).buffer, {
+    initialSheet: "Charts",
+  });
+  const b = session.read();
+  assert.equal(b.active, 2);
+  assert.deepEqual(
+    b.sheets.filter((s) => !s.deferred).map((s) => s.name),
+    ["Charts"],
+  );
+  assert.ok(b.sheets[2].charts[1].preview.groups[1].series[0].values[0]);
+  assert.equal(b.sheets[5].rows.size, 0);
+  assert.throws(() => session.read(1));
+  assert.equal(
+    session.read(0).sheets[0].rows.get(1).get(1).text,
+    "Wholesale orders",
+  );
+  assert.equal(
+    openWorkbook(file, { lazySheets: false })
+      .read()
+      .sheets.filter((s) => s.deferred).length,
+    0,
+  );
+});
+test("SheetWeave theme and paged streaming reports retain formatting and filters", async () => {
+  const bytes = async (name) =>
+    Uint8Array.from(
+      await readFile("tests/fixtures/sheetweave-" + name + ".xlsx"),
+    ).buffer;
+  const book = parse(await bytes("theme"));
+  const s = book.sheets[0];
+  assert.equal(s.freezeY, 2);
+  assert.equal(s.hiddenCols.has(3), true);
+  assert.equal(s.merges[0].endC, 3);
+  assert.equal(s.rows.get(1).get(1).text, "Quarterly sales");
+  assert.equal(s.rows.get(3).get(2).text, "12.50");
+  assert.equal(book.styles[s.rows.get(2).get(1).style].bg, "#17365d");
+  const session = openWorkbook(await bytes("pages"));
+  for (const i of [2, 0, 1]) {
+    const page = session.read(i).sheets[i];
+    assert.equal(page.freezeX, 1);
+    assert.equal(page.freezeY, 1);
+    assert.equal(page.filters[0].endR, 21);
+    assert.equal(page.rows.get(2).get(1).text, "TX-" + (i * 20 + 1));
+    assert.equal(page.rows.get(21).get(3).text, ((i + 1) * 0.2).toFixed(2));
+  }
+});
+test("cross-sheet sparklines use raw data even in eager mode", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  const key = "xl/worksheets/sheet8.xml";
+  parts[key] = strToU8(
+    strFromU8(parts[key]).replace("Formats!B5:B12", "Orders!F4:F11"),
+  );
+  for (const lazySheets of [false, true]) {
+    const b = openWorkbook(zipSync(parts).buffer, {
+      lazySheets,
+      initialSheet: "Formats",
+    }).read();
+    assert.equal(b.sheets.at(-1).rows.get(15).get(3).spark.values[0], 336);
+  }
 });

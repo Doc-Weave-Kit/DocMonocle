@@ -2,9 +2,22 @@ import { checkInput } from "./input.js";
 import { Unzip, UnzipInflate } from "fflate";
 import { SaxesParser } from "saxes";
 export type Parts = Map<string, Uint8Array>;
-export function unpack(input: ArrayBuffer) {
+// fflate buffers compressed chunks for entries whose start is deferred.
+class Archive extends Map<string, Uint8Array> {
+  pending = new Map<string, () => void>();
+  sizes = new Map<string, number>();
+  override get(name: string) {
+    const start = this.pending.get(name);
+    if (start) {
+      this.pending.delete(name);
+      start();
+    }
+    return super.get(name);
+  }
+}
+export function unpack(input: ArrayBuffer, defer = false) {
   checkInput(input);
-  const parts: Parts = new Map();
+  const parts = new Archive();
   let size = 0,
     count = 0;
   const zip = new Unzip((file) => {
@@ -36,7 +49,12 @@ export function unpack(input: ArrayBuffer) {
         parts.set(file.name, bytes);
       }
     };
-    file.start();
+    if (defer && /\/worksheets\/[^/]+\.xml$/i.test(file.name)) {
+      parts.set(file.name, new Uint8Array(0));
+      if (file.originalSize !== undefined)
+        parts.sizes.set(file.name, file.originalSize);
+      parts.pending.set(file.name, () => file.start());
+    } else file.start();
   });
   zip.register(UnzipInflate);
   const data = new Uint8Array(input);

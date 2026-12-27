@@ -72,7 +72,9 @@ export function filterMenu(
   const list = document.createElement("div");
   list.style.cssText =
     "overflow:auto;height:180px;flex-shrink:0;border-block:1px solid #ddd";
-  const selected = new Set(choices.get(c) ?? values);
+  const selected = new Set(
+    choices.has(c) ? sorted.filter((v) => choices.get(c)!.has(v)) : values,
+  );
 
   function check(text: string, checked: boolean, update: (v: boolean) => void) {
     const row = document.createElement("label"),
@@ -97,8 +99,7 @@ export function filterMenu(
   inner.style.height = sorted.length * 24 + "px";
   list.append(inner);
   function sync() {
-    input.checked =
-      selected.size === values.size && sorted.every((v) => selected.has(v));
+    input.checked = selected.size === values.size;
     input.indeterminate = !!selected.size && !input.checked;
   }
   function render() {

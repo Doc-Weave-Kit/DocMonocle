@@ -60,7 +60,7 @@ export function measureText(host: HTMLElement) {
   root.append(probe);
   host.append(root);
   const cache = new Map<string, number>();
-  return (text: string, font: string) => {
+  function measure(text: string, font: string) {
     const key = font + "\0" + text;
     let width = cache.get(key);
     if (width === undefined) {
@@ -71,7 +71,32 @@ export function measureText(host: HTMLElement) {
       cache.set(key, width);
     }
     return width;
+  }
+  // Stage a viewport of previously unseen strings before forcing text layout.
+  const probes: SVGTextElement[] = [];
+  measure.batch = (items: Iterable<[string, string]>) => {
+    const keys = new Set<string>();
+    for (const [text, font] of items) {
+      const key = font + "\0" + text;
+      if (cache.has(key) || keys.has(key)) continue;
+      const i = keys.size;
+      let el = probes[i];
+      if (!el) {
+        el = svg("text");
+        el.style.whiteSpace = "pre";
+        probes.push(el);
+        root.append(el);
+      }
+      el.style.font = font;
+      el.textContent = text;
+      keys.add(key);
+      if (keys.size >= 512) break;
+    }
+    if (cache.size + keys.size > 12000) cache.clear();
+    let i = 0;
+    for (const key of keys) cache.set(key, probes[i++].getComputedTextLength());
   };
+  return measure;
 }
 export function wrapLines(
   text: string,
@@ -82,11 +107,11 @@ export function wrapLines(
   for (const paragraph of text.split(/\r?\n/)) {
     let current = "";
     for (const token of paragraph.match(/\S+\s*|\s+/gu) ?? []) {
-      if (current && measure(current + token) > width) {
+      if (current && measure((current + token).trimEnd()) > width) {
         out.push(current.trimEnd());
         current = "";
       }
-      if (measure(token) > width) {
+      if (measure(token.trimEnd()) > width) {
         for (const char of token) {
           if (current && measure(current + char) > width) {
             out.push(current);

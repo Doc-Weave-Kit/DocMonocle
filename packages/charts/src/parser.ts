@@ -181,9 +181,30 @@ export function readChart(
         const labels = ser.one("dLbls") ?? node.one("dLbls");
         const id = num(ser, "idx") ?? seriesCount - 1;
         const lineType = kind === "line" || kind === "scatter";
+        // Classic monochrome column style uses progressively lighter accent shades.
+        const base = palette[0];
+        const tone =
+          val(root, "style") === "11" &&
+          (kind === "column" || kind === "bar") &&
+          id >= 0 &&
+          id < 5 &&
+          /^#[0-9a-f]{6}$/i.test(base)
+            ? "#" +
+              [1, 3, 5]
+                .map((j) => {
+                  const v = parseInt(base.slice(j, j + 2), 16);
+                  return Math.round(
+                    v + (255 - v) * [0, 0.5, 0.25, 0.7, 0.85][id],
+                  )
+                    .toString(16)
+                    .padStart(2, "0");
+                })
+                .join("")
+            : undefined;
         const stroke =
           color(lineType ? line : sp, palette) ??
           color(marker?.one("spPr"), palette) ??
+          tone ??
           palette[id % palette.length] ??
           palette[0];
         const style = val(line, "prstDash");
