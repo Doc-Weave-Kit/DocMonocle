@@ -2,7 +2,7 @@
 
 Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress and [preview goals](docs/architecture.md#preview-goals) to judge defects.
 
-## 1. Streaming plain-text preview (first implementation task)
+## 1. Streaming plain-text preview (in progress)
 
 - [ ] Add read-only plain-text preview to existing React/Core entry points and format detection; support TXT and LOG initially, with explicit text-format override for other textual extensions. Never misclassify existing Markdown/CSV/Office formats or arbitrary binary data.
 - [ ] Support large local File/Blob and remote HTTP responses, using incremental byte reads (Blob.stream/slice, Fetch ReadableStream) rather than reading the entire source into a string. Preserve compatibility with existing in-memory source types; distinguish those from genuinely streamed inputs.
