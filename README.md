@@ -70,7 +70,7 @@ export function Report() {
 | enableSelection, enableCopy, enableFilters | true | enable the corresponding interactions |
 | allowHideColumns, allowUnhideColumns | true | enable temporary column changes |
 
-Click or drag to select, move with arrow keys, copy visible values as TSV with Ctrl/Cmd+C, and right-click a column letter for visibility, filter reset and view controls. Click the small filter button on an existing worksheet or table filter to select values. Changes stay local to each sheet. Sheet switching keeps scroll position and selection.
+Click or drag to select, move with arrow keys, copy visible values as TSV with Ctrl/Cmd+C, and right-click a column letter for visibility, filter reset and view controls. Click the small filter button on an existing worksheet or table filter to select values. Changes stay local to each sheet. Sheet switching keeps scroll position and selection. Tabs fit their names between 72 and 200 CSS pixels. Hover a clipped label for the full name or scroll the tab strip horizontally.
 
 Use `ref.current.setZoom(1.25)`. After loading, `ref.current.excel` exposes `sheets`, `activeSheet`, `truncated`, `selectSheet(nameOrIndex)`, `scrollToCell(a1)`, `selectRange("A1:C5")`, `hideColumn("B")`, `unhideColumn("B")`, `unhideColumn()`, `clearFilters()` and `resetView()`. Changing Excel options reloads the workbook.
 

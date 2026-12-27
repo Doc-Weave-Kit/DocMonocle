@@ -46,7 +46,7 @@ export function Preview({ file }: { file?: Source }) {
 
 ## 表格操作
 
-点击或拖动选择单元格，方向键移动，通过 Ctrl/Cmd+C 复制可见值。右击列名可以隐藏列、显示全部隐藏列、清除过滤或恢复视图。点击文件已有的筛选按钮可多选值，跨列条件取交集。切换工作表保留滚动位置、选区和临时筛选。所有操作只影响当前预览。
+点击或拖动选择单元格，方向键移动，通过 Ctrl/Cmd+C 复制可见值。右击列名可以隐藏列、显示全部隐藏列、清除过滤或恢复视图。点击文件已有的筛选按钮可多选值，跨列条件取交集。切换工作表保留滚动位置、选区和临时筛选。工作表标签随名称在 72–200px 之间自动伸缩，超长名称显示省略号，悬停可查看全名，放不下时可横向滚动。所有操作只影响当前预览。
 
 通过 ref.current.excel 调用 selectSheet、scrollToCell、selectRange、hideColumn、unhideColumn、clearFilters 和 resetView。工作表序号从 0 开始，只统计可见工作表。完整参数、原生 TypeScript 用法见 [英文文档](README.md)。
 

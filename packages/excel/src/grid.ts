@@ -59,7 +59,7 @@ export function grid(
     "display:flex;height:34px;background:#f3f4f5;align-items:stretch;flex:none;border-top:1px solid #ddd";
   const strip = document.createElement("div");
   strip.style.cssText =
-    "display:flex;overflow:auto;scrollbar-width:none;min-width:0";
+    "position:relative;display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0";
   strip.setAttribute("role", "tablist");
   if (opt.showSheetTabs !== false) {
     const prev = button("‹", () => strip.scrollBy(-140, 0)),
@@ -388,18 +388,17 @@ export function grid(
     strip.replaceChildren(
       ...book.sheets.map((s, i) => {
         const el = button(s.name, () => selectSheet(i));
+        el.title = s.name;
         el.setAttribute("role", "tab");
         el.setAttribute("aria-selected", String(i === n));
         el.style.cssText +=
-          ";border-right:1px solid #ddd;min-width:72px;" +
+          ";box-sizing:border-box;flex:0 0 auto;width:max-content;min-width:72px;max-width:200px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #ddd;" +
           (i === n
             ? "font-weight:600;color:#107c41;background:white;box-shadow:inset 0 -3px #107c41"
             : "");
         return el;
       }),
     );
-    const active = strip.children[n] as HTMLElement | undefined;
-    if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - 60;
     notice.hidden = !messages().length;
     notice.textContent = sheet.truncated
       ? messages()[0]
@@ -412,6 +411,7 @@ export function grid(
         ";position:absolute;bottom:0;right:0;background:#fff4d2";
       frame.append(notice);
     }
+    revealTab();
     layout();
     scroll.scrollTo(state.left, state.top);
     render();
@@ -740,7 +740,20 @@ export function grid(
     },
     { signal },
   );
-  const observer = new ResizeObserver(() => layout());
+  function revealTab() {
+    const tab = strip.children[index] as HTMLElement | undefined;
+    if (!tab || !strip.clientWidth) return;
+    const start = tab.offsetLeft,
+      end = start + tab.offsetWidth;
+    if (start < strip.scrollLeft || tab.offsetWidth > strip.clientWidth)
+      strip.scrollLeft = start;
+    else if (end > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = end - strip.clientWidth;
+  }
+  const observer = new ResizeObserver(() => {
+    layout();
+    revealTab();
+  });
   function destroy() {
     life.abort();
     observer.disconnect();

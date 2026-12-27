@@ -11,7 +11,7 @@ Baseline is main at 9f9b3f8. The [roadmap](TODO.md) defines P0 and P1. Finish P0
 
 ## Next
 
-P0 and P1 are complete for the documented scope. Finish responsive sheet tabs, verify mobile layout and deploy Pages.
+P0 and P1 are complete for the documented scope. Follow up with matched-font desktop Excel comparisons under Excel fidelity. No print preview is planned.
 
 ## Verification log
 
@@ -21,3 +21,4 @@ P0 and P1 are complete for the documented scope. Finish responsive sheet tabs, v
 - P0.3–7 · 18 tests passed, Formats and PivotChart inspected in Chromium. Theme-aware built-in table and saved pivot styles, Normal font measurement, cumulative zoom rounding and sheet notices. Custom styles and complex pivot hierarchy formatting remain approximate. Run npm run build then node tests/benchmark.mjs. In this environment a synthetic 100,000 × 3 numeric fixture parsed in 1,584 ms / 154 MiB peak process RSS in preview and 1,574 ms / 229 MiB in full. Chromium at 1280 × 800 reached the grid in 4,171 ms, 250 grid descendants initially and 193 near row 100,000. Single runs, no desktop parity or performance guarantee. Preview still scans all worksheet XML.
 - P1.1–7 · npm test passed 21 tests. The Formats demo covers three sparkline styles, notes, internal navigation, wrapped runs and a textbox. Browser fixtures exercise a single-series ChartEx waterfall and a two-level category axis. Support targets saved snapshots, visible A1 ranges and basic presets. Date-axis sparklines, grouped/freeform drawings, full threaded discussion UI and advanced typography remain limited. No desktop Excel comparison.
 - P1.8 · Print preview was removed at the user's request. Only optional page break lines remain, off by default. 24 tests passed, including manual breaks, scaled page bounds, threaded comments, arrow geometry, Normal style, table totals and unavailable destinations. Inspected the Formats worksheet and page breaks in Chromium. One rectangular area is supported and automatic boundaries are estimates.
+- Sheet tabs · npm test passed all 24 tests. Checked 390px and 1440px widths. Short, medium and long names measured 72, 108 and 200 CSS pixels on the mobile fixture. Labels stay within the tab, use ellipsis and preserve full text in title. Inspected the active tab after horizontal scrolling.

@@ -284,5 +284,48 @@ test("Pages demo loads from a project path and opens local files without uploads
   });
   await page.getByRole("tab", { name: "Orders", selected: true }).waitFor();
   assert.equal(await page.locator(".name").innerText(), "local.xlsx");
+  const long = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+  const parts = unzipSync(await readFile("playground/sample.xlsx"));
+  const path = "xl/workbook.xml";
+  parts[path] = strToU8(
+    strFromU8(parts[path])
+      .replace('name="Orders"', 'name="A"')
+      .replace('name="Summary"', 'name="Monthly sales"')
+      .replace('name="Formats"', 'name="' + long + '"'),
+  );
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: "tabs.xlsx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(zipSync(parts)),
+    });
+  await page.getByRole("tab", { name: "A", exact: true }).waitFor();
+  const widths = await page
+    .getByRole("tab")
+    .evaluateAll((els) => els.map((el) => el.offsetWidth));
+  assert.equal(widths[0], 72);
+  assert.ok(widths[1] > 72 && widths[1] < 200);
+  assert.equal(widths.at(-1), 200);
+  const last = page.getByRole("tab", { name: long });
+  await last.click();
+  assert.equal(await last.getAttribute("title"), long);
+  assert.equal(await last.getAttribute("aria-selected"), "true");
+  assert.ok(
+    await last.evaluate((el) => {
+      const b = el.getBoundingClientRect(),
+        strip = el.parentElement.getBoundingClientRect(),
+        style = getComputedStyle(el);
+      return (
+        el.scrollWidth > el.clientWidth &&
+        style.textOverflow === "ellipsis" &&
+        style.overflowX === "hidden" &&
+        b.left >= strip.left - 1 &&
+        b.right <= strip.right + 1
+      );
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 800 });
+  assert.equal(await last.evaluate((el) => el.offsetWidth), 200);
   assert.deepEqual(network, before);
 });
