@@ -2,6 +2,7 @@ import {
   markdown,
   type MarkdownView,
   type MarkdownStyleOptions,
+  type MarkdownOptions,
 } from "../../markdown/src/index.js";
 import {
   forwardRef,
@@ -25,6 +26,7 @@ export type {
   ExcelOptions,
   MarkdownView,
   MarkdownStyleOptions,
+  MarkdownOptions,
 };
 export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
@@ -35,7 +37,7 @@ export interface DocMonocleProps {
   source?: Source | null;
   type?: ExcelOptions["format"] | "md" | "markdown";
   markdownWorkerUrl?: string;
-  markdown?: MarkdownStyleOptions;
+  markdown?: Omit<MarkdownOptions, "workerUrl">;
   onMarkdownReady?: (view: MarkdownView) => void;
   excel?: ExcelOptions;
   zoom?: number;
@@ -103,6 +105,8 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       props.fonts,
       props.workerUrl,
       props.markdownWorkerUrl,
+      props.markdown?.baseUrl,
+      props.markdown?.allowRemoteImages,
     ]);
     const [done, setDone] = useState<{
       source: Source;
@@ -190,11 +194,16 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
         instance.destroy();
         viewer.current = undefined;
       };
-    }, [source, type, config]);
+    }, [source, type, config, props.markdown?.assets]);
     useEffect(() => {
       const view = viewer.current?.document;
       if (view && "article" in view) view.setStyles(latest.current.markdown);
-    }, [props.markdown?.css, props.markdown?.className]);
+    }, [
+      props.markdown?.css,
+      props.markdown?.className,
+      props.markdown?.theme,
+      props.markdown?.outline,
+    ]);
     useEffect(() => {
       const view = viewer.current?.document;
       if (view && "setCsvStyles" in view)

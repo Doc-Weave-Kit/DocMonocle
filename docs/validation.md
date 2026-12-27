@@ -36,3 +36,5 @@ Playwright covers switching XLSX → CSV → XLSB → MD → XLSX under a projec
 ## Markdown extensions
 
 Run `node --test tests/markdown.test.mjs` for worker-side footnote references, escaped and literal markers, bounded lexical highlighting, unsupported language fallback and safe HTML tokenization.
+
+Chromium exercises outline navigation, duplicate footnote backlinks, HTML disclosure controls, code copying without highlighting markup, manual and system color schemes, same-origin images, cross-origin opt-in with an intercepted URL, local asset resolution and object URL revocation. Unknown image URLs in local files stay inert by default.

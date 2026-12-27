@@ -181,10 +181,16 @@ Use a File, URL or `type="xlsb"`. The worker reads BIFF12 records on demand. It 
 ## Markdown
 
 ```jsx
+const images = { "figures/chart.png": imageFile }
+
 <DocMonocle
   source={bytes}
   type="md"
   markdown={{
+    theme: "auto",
+    outline: true,
+    assets: images,
+    allowRemoteImages: false,
     className: "report",
     css: ".report h1 { color: #3455a0 } .report th { background: #eef3ff }",
   }}
@@ -192,7 +198,12 @@ Use a File, URL or `type="xlsb"`. The worker reads BIFF12 records on demand. It 
 />
 ```
 
-The default theme follows GitHub's light appearance. Use **Open file** for a local .md or .markdown file. A worker runs Marked with GFM. The preview supports tables, strikethrough, tasks, code blocks, local heading links and five kinds of top-level alerts. Raw HTML stays text and images show labels. Links support HTTP(S), mailto and local heading fragments. Repository-relative paths, an automatic outline, footnotes, syntax highlighting, math and Mermaid rendering are unavailable.
+The GitHub-style theme defaults to `light`. Choose `dark` for a fixed dark palette or `auto` to follow the system. Two or more headings enable a collapsible outline. Set `outline: false` to hide it. The worker parses GFM tables, tasks, strikethrough, heading links, five top-level alerts and footnotes. Use `Text[^a]` with `[^a]: Details` in a separate paragraph. Each reference gets a return link.
+
+- **Images and links** resolve relative to the document URL or an explicit `baseUrl`. Supply a document URL or a directory ending in `/`. Images from that origin, supported embedded raster data and supplied assets are enabled by default. For trusted documents, `allowRemoteImages: true` enables other HTTP(S) image URLs.
+- **Local files and bytes** have no network base by default. Map relative paths to File or Blob objects with `assets`. In the example, `imageFile` is a local file matching `![Chart](figures/chart.png)`. Keep the map stable across renders and replace it to update assets. Missing images display alt text. The viewer never reads neighboring files automatically.
+- **Code** has a copy button and offline lexical highlighting for SQL, Java, JS/TS, Python, common C-family languages, shell, JSON, HTML, CSS and others. Unsupported languages and blocks beyond the highlighting budget retain their plain text. Math typesetting and Mermaid rendering are deferred.
+- **HTML** uses an allowlist of elements and attributes, including `details`, `summary`, `kbd`, `sup`, `sub`, tables and images. Document scripts, styles and handlers stay inactive. Links and images use the same resource policy as Markdown.
 
 The native plugin is `markdown({ className, css, workerUrl })` from `@docmonocle/react/markdown`. Update styles with `ref.current.markdown.setStyles({ className, css })` or reset with `setStyles()`. Input is UTF-8 up to 2 MiB. For a restrictive CSP, serve `markdown-worker.js` and pass its URL as `markdownWorkerUrl`.
 

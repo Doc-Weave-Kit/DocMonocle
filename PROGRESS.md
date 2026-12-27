@@ -4,8 +4,8 @@
 
 Resume at the first remaining step. Keep the spreadsheet review below intact. Use the latest main commit and run `npm test` after rebuilding. Move verification evidence into docs/validation.md as steps finish.
 
-1. Connect packages/markdown/src/parse.ts to worker.ts and the renderer. Render the outline, backlinks, highlighted code and copy controls, scoped color themes, images and relative paths. Preserve Shadow DOM styling and local-file privacy.
-2. Exercise all features in the playground and Chromium, update both READMEs, run the full suite and publish the verified demo.
+1. Update the demo with theme switching, an example image, a footnote and an expandable HTML section. Test mobile layout and local files with adjacent images.
+2. Run the full suite, inspect sample.xlsx and the Markdown demo, then publish and verify Pages and the offline package. See docs/validation.md for regression coverage.
 
 Math and Mermaid rendering are deferred because neither engine ships with this project. Keep the original content readable.
 

@@ -1,7 +1,12 @@
 import type { Plugin, DocumentView } from "../../core/src/index.js";
 import type { Token, MarkedToken } from "marked";
 
-import { githubLight } from "./theme.js";
+import type { parseMarkdown } from "./parse.js";
+import type { Fragment } from "./html.js";
+import type { Highlight } from "./highlight.js";
+import { resources, type MarkdownResources } from "./resources.js";
+import { codeBlock, outline } from "./blocks.js";
+import { githubTheme } from "./theme.js";
 
 declare const __MARKDOWN_SOURCE__: string;
 export interface MarkdownView extends DocumentView {
@@ -9,15 +14,19 @@ export interface MarkdownView extends DocumentView {
   setStyles(options?: MarkdownStyleOptions): void;
 }
 export interface MarkdownStyleOptions {
+  theme?: "light" | "dark" | "auto";
+  outline?: boolean;
   className?: string;
   /** Trusted application CSS. Never use styles supplied by a document. */
   css?: string;
 }
-export interface MarkdownOptions extends MarkdownStyleOptions {
+export interface MarkdownOptions
+  extends MarkdownStyleOptions,
+    MarkdownResources {
   workerUrl?: string;
 }
 function lex(data: ArrayBuffer, signal: AbortSignal, workerUrl?: string) {
-  return new Promise<Token[]>((resolve, reject) => {
+  return new Promise<ReturnType<typeof parseMarkdown>>((resolve, reject) => {
     signal.throwIfAborted();
     if (data.byteLength > 2 * 1024 * 1024)
       throw Error("Markdown preview is limited to 2 MiB.");
@@ -44,7 +53,7 @@ function lex(data: ArrayBuffer, signal: AbortSignal, workerUrl?: string) {
     worker.onmessage = ({ data }) => {
       close();
       if (data.error) reject(Error(data.error));
-      else resolve(data.tokens);
+      else resolve(data);
     };
     worker.onerror = worker.onmessageerror = () => {
       close();
@@ -54,8 +63,18 @@ function lex(data: ArrayBuffer, signal: AbortSignal, workerUrl?: string) {
   });
 }
 
-// Build only known elements. Raw HTML is text and images never request a URL.
-function render(parent: HTMLElement, tokens: Token[], depth = 0) {
+type RenderContext = {
+  files: ReturnType<typeof resources>;
+  notes: Map<string, Token[]>;
+  refs: Map<string, { number: number; links: string[] }>;
+};
+function render(
+  parent: HTMLElement,
+  tokens: Token[],
+  ctx: RenderContext,
+  depth = 0,
+) {
+  const stack: { name: string; host: HTMLElement }[] = [];
   if (depth > 80) throw Error("Markdown nesting limit exceeded.");
   function element(name: string, host = parent) {
     const el = document.createElement(name);
@@ -63,8 +82,11 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
     return el;
   }
   const nested = (el: HTMLElement, items: Token[]) =>
-    render(el, items, depth + 1);
-  for (const t of tokens as MarkedToken[]) {
+    render(el, items, ctx, depth + 1);
+  for (const t of tokens as (
+    | MarkedToken
+    | { type: "noteRef"; key: string; raw: string }
+  )[]) {
     switch (t.type) {
       case "space":
       case "def":
@@ -96,12 +118,30 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
       case "paragraph":
         nested(element("p"), t.tokens);
         break;
-      case "code": {
-        const code = element("code", element("pre"));
-        const lang = t.lang?.split(/\s+/, 1)[0];
-        if (lang && /^[\w+#.-]+$/.test(lang))
-          code.className = "language-" + lang;
-        code.textContent = t.text;
+      case "code":
+        codeBlock(
+          parent,
+          t.text,
+          t.lang,
+          (t as typeof t & { ranges?: Highlight[] }).ranges,
+        );
+        break;
+      case "noteRef": {
+        if (!ctx.notes.has(t.key)) {
+          parent.append(t.raw);
+          break;
+        }
+        const note = ctx.refs.get(t.key) ?? {
+          number: ctx.refs.size + 1,
+          links: [] as string[],
+        };
+        ctx.refs.set(t.key, note);
+        const link = ctx.files.anchor("#fn:" + note.number)!;
+        link.id = "ref:" + note.number + ":" + note.links.length;
+        link.textContent = String(note.number);
+        link.setAttribute("aria-label", "Footnote " + note.number);
+        note.links.push(link.id);
+        element("sup").append(link);
         break;
       }
       case "codespan":
@@ -111,52 +151,51 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
         if (t.tokens) nested(parent, t.tokens);
         else parent.append(t.text);
         break;
-      case "html":
       case "escape":
         parent.append(t.text);
         break;
-      case "image": {
-        const span = element("span");
-        span.setAttribute("role", "img");
-        span.textContent = "[" + (t.text || "Image") + "]";
-        span.setAttribute("aria-label", t.text || "Image");
+      case "html": {
+        for (const part of (t as typeof t & { parts: Fragment[] }).parts) {
+          if (typeof part === "string") {
+            parent.append(part);
+            continue;
+          }
+          const { name, close, attrs } = part;
+          if (close) {
+            if (stack.at(-1)?.name === name) parent = stack.pop()!.host;
+            continue;
+          }
+          const el =
+            name === "img"
+              ? ctx.files.image(attrs.src ?? "", attrs.alt ?? "", attrs.title)
+              : name === "a"
+                ? (ctx.files.anchor(attrs.href ?? "", attrs.title) ??
+                  document.createElement("span"))
+                : document.createElement(name);
+          if (name === "details" && "open" in attrs)
+            el.setAttribute("open", "");
+          if (/^(left|center|right)$/.test(attrs.align))
+            el.dataset.align = attrs.align;
+          for (const key of ["width", "height", "colspan", "rowspan"])
+            if (/^[1-9]\d{0,3}$/.test(attrs[key]))
+              el.setAttribute(key, attrs[key]);
+          parent.append(el);
+          if (!["img", "br", "hr", "wbr"].includes(name)) {
+            if (stack.length + depth >= 80)
+              throw Error("Markdown nesting limit exceeded.");
+            stack.push({ host: parent, name });
+            parent = el;
+          }
+        }
         break;
       }
+      case "image":
+        parent.append(ctx.files.image(t.href, t.text, t.title));
+        break;
       case "link": {
-        if (t.href.startsWith("#") && t.href.length > 1) {
-          const link = element("a") as HTMLAnchorElement;
-          link.setAttribute("href", t.href);
-          link.onclick = (event) => {
-            event.preventDefault();
-            const root = link.getRootNode() as ShadowRoot;
-            let id = t.href.slice(1);
-            try {
-              id = decodeURIComponent(id);
-            } catch {
-              return;
-            }
-            const heading = root.getElementById(id);
-            if (!heading) return;
-            const host = root.host;
-            host.scrollTop +=
-              heading.getBoundingClientRect().top -
-              host.getBoundingClientRect().top -
-              16;
-            heading.focus({ preventScroll: true });
-          };
-          nested(link, t.tokens);
-          break;
-        }
-        if (!/^(?:https?:\/\/|mailto:)/i.test(t.href)) {
-          nested(parent, t.tokens);
-          break;
-        }
-        const a = element("a") as HTMLAnchorElement;
-        a.href = t.href;
-        a.rel = "noopener noreferrer";
-        a.target = "_blank";
-        a.title = t.title ?? "";
-        nested(a, t.tokens);
+        const a = ctx.files.anchor(t.href, t.title);
+        if (a) parent.append(a);
+        nested(a ?? parent, t.tokens);
         break;
       }
       case "list": {
@@ -197,6 +236,34 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
     }
   }
 }
+function footnotes(article: HTMLElement, ctx: RenderContext) {
+  if (!ctx.refs.size) return;
+  const section = document.createElement("section");
+  section.className = "footnotes";
+  section.setAttribute("aria-label", "Footnotes");
+  const list = document.createElement("ol");
+  section.append(list);
+  const items = new Map<string, HTMLLIElement>();
+  for (const [key, note] of ctx.refs) {
+    const li = document.createElement("li");
+    li.id = "fn:" + note.number;
+    li.tabIndex = -1;
+    render(li, ctx.notes.get(key)!, ctx);
+    list.append(li);
+    items.set(key, li);
+  }
+  for (const [key, note] of ctx.refs)
+    note.links.forEach((id, i) => {
+      const a = ctx.files.anchor("#" + id)!;
+      a.textContent = i ? "↩" + (i + 1) : "↩";
+      a.setAttribute(
+        "aria-label",
+        "Back to reference " + note.number + "." + (i + 1),
+      );
+      items.get(key)!.append(" ", a);
+    });
+  article.append(section);
+}
 // Keep fragment IDs local to this preview, including duplicate headings.
 function headingIds(article: HTMLElement) {
   const used = new Map<string, number>();
@@ -221,25 +288,36 @@ function headingIds(article: HTMLElement) {
 export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
   return {
     types: ["md", "markdown"],
-    async load(host, data, { signal, progress, zoom }) {
-      const tokens = await lex(data, signal, options.workerUrl);
+    async load(host, data, { signal, progress, zoom, sourceUrl }) {
+      const { tokens, notes } = await lex(data, signal, options.workerUrl);
       signal.throwIfAborted();
       progress("rendering");
       const root = document.createElement("div");
       const shadow = root.attachShadow({ mode: "open" });
       const base = document.createElement("style");
-      base.textContent = githubLight;
+      base.textContent = githubTheme;
       const custom = document.createElement("style");
       const article = document.createElement("article");
-      function setStyles({ className, css }: MarkdownStyleOptions = {}) {
+      function setStyles({
+        className,
+        css,
+        theme = "light",
+        outline = true,
+      }: MarkdownStyleOptions = {}) {
+        root.dataset.theme = theme;
+        article.toggleAttribute("data-hide-outline", !outline);
         article.className = ["markdown-body", className]
           .filter(Boolean)
           .join(" ");
         custom.textContent = css ?? "";
       }
       setStyles(options);
-      render(article, tokens);
+      const files = resources(options, sourceUrl, signal);
+      const ctx: RenderContext = { files, notes, refs: new Map() };
+      render(article, tokens, ctx);
+      footnotes(article, ctx);
       headingIds(article);
+      outline(article);
       article.tabIndex = 0;
       shadow.append(base, custom, article);
       host.append(root);
@@ -253,6 +331,7 @@ export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
         setStyles,
         setZoom,
         destroy() {
+          files.release();
           root.remove();
         },
       };

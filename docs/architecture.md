@@ -36,7 +36,7 @@ The XLSB reader consumes bounded BIFF12 records in the worker, producing the sam
 
 ## Markdown
 
-A separate worker runs the Marked lexer for GFM input. Only known tokens become DOM elements inside an isolated shadow root. HTML remains text and images use their labels. The worker identifies top-level alerts and terminates on success, cancellation or failure. Heading links navigate inside the preview. Each instance owns its IDs.
+A separate worker runs the Marked lexer for GFM input. Only known tokens become DOM elements inside an isolated shadow root. The worker recognizes top-level alerts and footnotes. HTML is tokenized into allowlisted tags and attributes without constructing a live HTML parser. The highlighter returns source ranges with a 131,072 UTF-16 code unit cap per block, 5,000 ranges per block and 20,000 per document. Unknown languages and large blocks remain plain text. The worker terminates on success, cancellation or failure. Heading links navigate inside the preview. Each instance owns its IDs. The renderer resolves links against the source URL or an explicit base. Local files have no implicit base. Images may use user-provided blobs, supported raster data or HTTP(S) URLs on the base origin. Additional network origins require explicit opt-in. Abort and disposal release object URLs. The outline and theme can change without another worker pass.
 
 ## Scoped styles
 

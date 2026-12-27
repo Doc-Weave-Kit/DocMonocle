@@ -137,10 +137,16 @@ XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部�
 ## Markdown
 
 ```jsx
+const images = { "figures/chart.png": imageFile }
+
 <DocMonocle
   source={bytes}
   type="md"
   markdown={{
+    theme: "auto",
+    outline: true,
+    assets: images,
+    allowRemoteImages: false,
     className: "report",
     css: ".report h1 { color: #3455a0 } .report th { background: #eef3ff }",
   }}
@@ -148,7 +154,12 @@ XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部�
 />
 ```
 
-默认采用 GitHub 风格浅色主题。可通过 **Open file** 打开本地 .md 或 .markdown 文件。Worker 通过 Marked 解析 GFM，支持表格、删除线、任务列表、代码块、文内标题跳转及五类顶层提示块。原始 HTML 显示为文本，图片仅显示替代文字。只启用 HTTP(S)、mailto 和文内标题链接。没有仓库相对路径解析、自动目录、脚注、语法高亮、数学公式或 Mermaid 渲染。
+默认采用 GitHub 风格浅色主题。`theme` 可选 `light`、`dark` 或 `auto`（跟随系统）。有两个或以上标题时自动显示可折叠目录，可用 `outline: false` 隐藏。支持 GFM 表格、任务列表、删除线、文内标题跳转、五类提示块和脚注。用 `说明[^a]` 引用脚注，另起一段写 `[^a]: 详情`。同一脚注可从多个位置引用和返回。
+
+- **图片与路径**　URL 文档根据自身地址解析相对链接和图片。可用 `baseUrl` 指定文档地址或以 `/` 结尾的目录。默认只加载与该基址同源的图片、受支持的内嵌位图和显式传入的本地资源。需要加载其他 HTTP(S) 图片时，对可信文档设置 `allowRemoteImages: true`。
+- **本地预览**　File 和字节输入默认没有网络基址。`assets` 把文档中的相对路径映射到 File 或 Blob。上例的 `imageFile` 是本地文件，匹配 `![图](figures/chart.png)`。请保持映射对象引用稳定，资源变化时传入新对象。没有对应图片时显示替代文字。不会自动读取相邻文件。
+- **代码**　支持复制代码和离线基础词法高亮，覆盖 SQL、Java、JS/TS、Python、常见 C 系语言、Shell、JSON、HTML 和 CSS 等。语言未知或超出高亮预算时保留纯文本。未启用数学排版和 Mermaid 渲染。
+- **HTML**　仅重建允许的标签和属性，包括 `details`、`summary`、`kbd`、`sup`、`sub`、表格和图片。文档脚本、样式及事件处理器不会执行。`a` 和 `img` 复用 Markdown 的链接和资源规则。
 
 原生插件为 `@docmonocle/react/markdown` 导出的 `markdown({ className, css, workerUrl })`。可通过 `ref.current.markdown.setStyles({ className, css })` 更新样式，调用 `setStyles()` 恢复默认。支持 2 MiB 以内的 UTF-8 文件。若 CSP 限制 Blob Worker，可自行托管 `markdown-worker.js` 并设置 `markdownWorkerUrl`。
 

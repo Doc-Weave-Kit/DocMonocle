@@ -1,6 +1,7 @@
 export type Source = string | Blob | ArrayBuffer | Uint8Array;
 export type Phase = "loading" | "parsing" | "rendering" | "ready";
 export interface Context {
+  sourceUrl?: string;
   signal: AbortSignal;
   progress: (phase: Phase) => void;
   zoom: number;
@@ -110,6 +111,7 @@ export function createViewer<T extends DocumentView>(
         const data = await read(source, signal);
         progress("parsing");
         const loaded = await plugin.load(host, data, {
+          sourceUrl: typeof source === "string" ? source : undefined,
           signal,
           type,
           progress,

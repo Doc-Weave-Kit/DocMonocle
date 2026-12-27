@@ -443,7 +443,154 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
       .evaluate((el) => getComputedStyle(el).color),
     "rgb(0, 0, 128)",
   );
+  const png = await readFile("docs/preview.png");
+  const src = "SELECT 1 AS value, '<em>hi</em>' AS label;";
+  const preview = [
+    "# Preview",
+    "First[^cost] second[^cost] and missing[^missing].",
+    "## Review",
+    '<details><summary>Details</summary><kbd onclick="bad()">Ctrl</kbd><sup>2</sup></details>',
+    "[guide](../manual.md#intro) ![cell](./fig.png)",
+    "![Offsite](https://offsite.invalid/danger.jpg)",
+    "~~~sql\n" + src + "\n~~~",
+    "[^cost]: **Including** tax.",
+  ].join("\n\n");
+  const remote = [];
+  await p.route("https://offsite.invalid/**", (route) => {
+    remote.push(route.request().url());
+    return route.fulfill({ body: png, contentType: "image/png" });
+  });
+  await p.route("**/docs/view.md", (route) => route.fulfill({ body: preview }));
+  await p.route("**/docs/fig.png", (route) =>
+    route.fulfill({ body: png, contentType: "image/png" }),
+  );
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (s) => {
+          window.copied = s;
+        },
+      },
+    });
+    draw("/docs/view.md", false, undefined, { theme: "dark" });
+  });
+  await p.locator("article h1#preview").waitFor();
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(240, 246, 252)",
+  );
+  assert.equal(await p.locator(".outline nav a").count(), 2);
+  await p.locator(".outline summary").click();
+  await p.locator(".outline a").last().click();
+  assert.equal(
+    await p.evaluate(
+      () => viewer.current.markdown.article.getRootNode().activeElement.id,
+    ),
+    "review",
+  );
+  assert.equal(await p.locator("article sup a").count(), 2);
+  await p.locator("article sup a").last().click();
+  assert.equal(
+    await p.evaluate(
+      () => viewer.current.markdown.article.getRootNode().activeElement.id,
+    ),
+    "fn:1",
+  );
+  assert.equal(await p.locator(".footnotes li").count(), 1);
+  assert.equal(await p.locator(".footnotes strong").innerText(), "Including");
+  await p.locator(".footnotes a").last().click();
+  assert.equal(
+    await p.evaluate(
+      () => viewer.current.markdown.article.getRootNode().activeElement.id,
+    ),
+    "ref:1:1",
+  );
+  assert.match(await p.locator("article").innerText(), /\[\^missing\]/);
+  await p.locator("article details:not(.outline) summary").click();
+  assert.equal(await p.locator("article kbd").innerText(), "Ctrl");
+  assert.equal(await p.locator("article [onclick]").count(), 0);
+  assert.equal(
+    await p
+      .getByText("guide", { exact: true })
+      .evaluate((a) => new URL(a.href).pathname),
+    "/manual.md",
+  );
+  const img = p.locator("article img[alt=cell]");
+  await img.scrollIntoViewIfNeeded();
+  assert.ok(
+    await img.evaluate(async (el) => {
+      await el.decode();
+      return el.naturalWidth > 0;
+    }),
+  );
+  assert.equal(await p.locator("article img").count(), 1);
+  assert.deepEqual(remote, []);
+  assert.equal(
+    await p.locator(".syntax-keyword").first().innerText(),
+    "SELECT",
+  );
+  assert.equal(await p.locator("pre code").textContent(), src);
+  await p.getByRole("button", { name: "Copy code" }).click();
+  assert.equal(await p.evaluate(() => window.copied), src);
+  await p.emulateMedia({ colorScheme: "dark" });
+  await p.evaluate(() =>
+    draw("/docs/view.md", false, undefined, { theme: "auto", outline: false }),
+  );
+  await p.locator("article[data-hide-outline]").waitFor();
+  assert.equal(await p.locator(".outline").isVisible(), false);
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(240, 246, 252)",
+  );
+  await p.emulateMedia({ colorScheme: "light" });
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(31, 35, 40)",
+  );
+  await p.evaluate(() =>
+    draw("/docs/view.md", false, undefined, { allowRemoteImages: true }),
+  );
+  await p.locator("article img[alt=Offsite]").scrollIntoViewIfNeeded();
+  await p.locator("article img[alt=Offsite]").evaluate((el) => el.decode());
+  assert.equal(remote.length, 1);
+  await p.evaluate((base64) => {
+    const asset = new Blob(
+      [Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))],
+      { type: "image/png" },
+    );
+    const original = URL.revokeObjectURL;
+    window.revoked = [];
+    URL.revokeObjectURL = (url) => {
+      revoked.push(url);
+      original.call(URL, url);
+    };
+    draw(
+      new File(
+        ["# Asset\n\n![local](./fig%201.png)\n\n[link](guide.md)"],
+        "local.md",
+      ),
+      false,
+      undefined,
+      {
+        assets: { "fig 1.png": asset },
+        baseUrl: "https://docs.example.test/book/",
+      },
+    );
+  }, png.toString("base64"));
+  const asset = p.locator("article img[alt=local]");
+  await asset.waitFor();
+  const blob = await asset.evaluate(async (el) => {
+    await el.decode();
+    return el.src;
+  });
+  assert.match(blob, /^blob:/);
+  assert.equal(
+    await p.getByText("link", { exact: true }).getAttribute("href"),
+    "https://docs.example.test/book/guide.md",
+  );
   await p.evaluate(() => dispose());
+  assert.ok(await p.evaluate((url) => revoked.includes(url), blob));
   assert.equal(await grid.count(), 0);
   assert.deepEqual(errors, []);
 });
