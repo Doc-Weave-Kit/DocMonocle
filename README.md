@@ -25,7 +25,13 @@ Open [the playground](http://127.0.0.1:4173). The file picker belongs to the dem
 
 ## Use in React
 
-Run `npm pack` in this repository and install the resulting `docmonocle-react-0.2.0.tgz` in your application. The package is ESM and expects React 18 or later. No separate stylesheet is needed.
+For an offline React/Vite application, download the artifact from the latest successful [Build offline npm package workflow](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml). Extract the ZIP, copy the `.tgz` into your application's `libs/` directory, and run:
+
+```sh
+npm install --offline ./libs/docmonocle-react-0.2.0.tgz
+```
+
+Use the actual downloaded version in the filename. The artifact includes bundled runtime dependencies and keeps React as a peer dependency (18 or later). Your application's other dependencies must already be available locally or in the npm cache. No separate stylesheet or Vite plugin is needed. The workflow also tests offline installation and a Vite production build; artifacts expire after 30 days. No release or npm publication is automatic. For a normal source build with registry access, use `npm ci` followed by `npm pack`.
 
 ```tsx
 import { DocMonocle, type Source } from "@docmonocle/react"
