@@ -180,8 +180,10 @@ Use a File, URL or `type="xlsb"`. The worker reads BIFF12 records on demand. It 
 
 ## Markdown
 
+Choose **MD** in the demo to switch themes, follow footnotes or expand the worksheet image. For a local document, select the Markdown file and its adjacent images together with **Open file**. The demo matches file names. Use the assets map below for nested paths.
+
 ```jsx
-const images = { "figures/chart.png": imageFile }
+const images = { "figures/chart.png": imageFile };
 
 <DocMonocle
   source={bytes}

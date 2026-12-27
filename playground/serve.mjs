@@ -7,6 +7,7 @@ export function server(base = "/") {
     const file = {
       "/": "index.html",
       "/app.js": "app.js",
+      "/preview.png": "preview.png",
       "/sample.md": "sample.md",
       "/sample.csv": "sample.csv",
       "/sample.xlsb": "sample.xlsb",
@@ -21,11 +22,13 @@ export function server(base = "/") {
       const bytes = await readFile(new URL("./dist/" + file, import.meta.url));
       res.setHeader(
         "Content-Type",
-        file.endsWith(".js")
-          ? "text/javascript"
-          : file.endsWith("html")
-            ? "text/html"
-            : "application/octet-stream",
+        file.endsWith(".png")
+          ? "image/png"
+          : file.endsWith(".js")
+            ? "text/javascript"
+            : file.endsWith("html")
+              ? "text/html"
+              : "application/octet-stream",
       );
       res.end(bytes);
     } catch {

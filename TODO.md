@@ -12,4 +12,5 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 
 ## Future scope
 
-- [ ] Add separate Word, PowerPoint and PDF plugins.
+- [ ] Add Word and PowerPoint previews.
+- [ ] Implement the [PDF preview plan](pdf-todo.md).

@@ -38,3 +38,5 @@ Playwright covers switching XLSX → CSV → XLSB → MD → XLSX under a projec
 Run `node --test tests/markdown.test.mjs` for worker-side footnote references, escaped and literal markers, bounded lexical highlighting, unsupported language fallback and safe HTML tokenization.
 
 Chromium exercises outline navigation, duplicate footnote backlinks, HTML disclosure controls, code copying without highlighting markup, manual and system color schemes, same-origin images, cross-origin opt-in with an intercepted URL, local asset resolution and object URL revocation. Unknown image URLs in local files stay inert by default.
+
+The 390 px Pages test switches the Markdown theme without fetching the document again, expands and decodes the bundled worksheet image, checks the footnote list and opens a local Markdown/image pair without an HTTP request. A manual Chromium pass covered the desktop XLSX and light Markdown previews and mobile dark Markdown. The code toolbar sits above the horizontal scroller so the copy control leaves long lines readable.

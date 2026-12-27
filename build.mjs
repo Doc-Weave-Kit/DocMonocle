@@ -62,6 +62,7 @@ for (const name of ["marked", "fflate", "saxes", "xmlchars", "ssf", "frac"]) {
 await writeFile("dist/THIRD_PARTY_NOTICES.txt", licenses.join("\n\n"));
 
 // The Pages artifact is self-contained and can be served under any project path.
+await copyFile("docs/preview.png", "playground/dist/preview.png");
 for (const file of ["index.html", "sample.xlsx", "sample.md"]) {
   await copyFile("playground/" + file, "playground/dist/" + file);
 }

@@ -136,8 +136,10 @@ XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部�
 
 ## Markdown
 
+在演示页选择 **MD**，可切换主题、跳转脚注或展开工作表图片。使用 **Open file** 同时选择本地 Markdown 和同目录图片即可按文件名匹配。子目录中的图片可通过下方的 assets 映射指定。
+
 ```jsx
-const images = { "figures/chart.png": imageFile }
+const images = { "figures/chart.png": imageFile };
 
 <DocMonocle
   source={bytes}

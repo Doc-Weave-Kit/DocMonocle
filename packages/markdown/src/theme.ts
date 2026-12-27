@@ -52,10 +52,11 @@ export const githubTheme = `
   .outline nav { max-height:35vh; overflow:auto }
   .outline a { display:block; padding-block:4px; text-decoration:none }
   .outline a:hover { text-decoration:underline }
-  .code-block { position:relative }
-  .code-block button { position:absolute; top:8px; right:8px; font:500 12px/1.5 system-ui; cursor:pointer; background:var(--paper); color:var(--ink); padding:4px 8px; border:1px solid var(--line); border-radius:6px }
+  .code-block { background:var(--panel); border-radius:6px; margin-bottom:16px }
+  .code-toolbar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px 6px 16px; border-bottom:1px solid var(--line); font-size:12px; font-weight:600; color:var(--muted) }
+  .code-block button { flex:none; font:500 12px/1.5 system-ui; cursor:pointer; background:var(--paper); color:var(--ink); padding:4px 8px; border:1px solid var(--line); border-radius:6px }
   .code-block button:hover { color:var(--link); border-color:currentColor }
-  .code-block pre { padding-right:5em }
+  .code-block pre { margin:0 }
   .syntax-keyword { color:var(--caution) } .syntax-function { color:var(--important) }
   .syntax-type { color:var(--tip) } .syntax-comment { color:var(--muted) }
   .syntax-string { color:var(--string) } .syntax-number { color:var(--number) }

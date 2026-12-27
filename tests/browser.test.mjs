@@ -661,6 +661,24 @@ test("Pages demo loads from a project path and opens local files without uploads
   );
   assert.equal(await page.getByRole("grid").count(), 0);
   assert.ok(network.includes("GET /DocMonocle/sample.md"));
+  const theme = page.getByLabel("Theme", { exact: true });
+  await theme.selectOption("dark");
+  await page.locator('[data-theme="dark"] article').waitFor();
+  assert.equal(
+    await page.locator("article").evaluate((el) => getComputedStyle(el).color),
+    "rgb(240, 246, 252)",
+  );
+  await theme.selectOption("light");
+  await page.getByText("View the original worksheet").click();
+  const screenshot = page.locator("article img");
+  await screenshot.scrollIntoViewIfNeeded();
+  await screenshot.evaluate((el) => el.decode());
+  assert.ok(network.includes("GET /DocMonocle/preview.png"));
+  assert.equal(await page.locator(".footnotes li").count(), 1);
+  assert.equal(
+    network.filter((x) => x === "GET /DocMonocle/sample.md").length,
+    1,
+  );
   await sample.selectOption({ label: "XLSX" });
   await page.getByRole("tab", { name: "Orders", selected: true }).waitFor();
   assert.ok(network.includes("GET /DocMonocle/sample.xlsb"));
@@ -774,5 +792,21 @@ test("Pages demo loads from a project path and opens local files without uploads
     await page.locator("blockquote:not(.markdown-alert)").count(),
     1,
   );
+  await local.setInputFiles([
+    {
+      name: "chart.png",
+      mimeType: "image/png",
+      buffer: await readFile("docs/preview.png"),
+    },
+    {
+      name: "chart.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from("![Local chart](./chart.png)"),
+    },
+  ]);
+  const chart = page.locator('article img[alt="Local chart"]');
+  await chart.waitFor();
+  await chart.evaluate((el) => el.decode());
+  assert.match(await chart.getAttribute("src"), /^blob:/);
   assert.deepEqual(network, before);
 });

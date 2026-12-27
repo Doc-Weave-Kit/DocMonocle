@@ -14,7 +14,12 @@ function App() {
   const [filters, setFilters] = useState(true);
   const [freeze, setFreeze] = useState(true);
   const [custom, setCustom] = useState(false);
-  function open(next) {
+  const [theme, setTheme] = useState("light");
+  const [assets, setAssets] = useState();
+  const [remote, setRemote] = useState(false);
+  function open(next, images) {
+    setAssets(images);
+    setRemote(false);
     setHeader(typeof next === "string");
     setRow("1");
     setFilters(true);
@@ -53,10 +58,25 @@ function App() {
           Open file
           <input
             type="file"
-            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown"
+            multiple
+            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,image/*"
             onChange={(e) => {
-              const file = e.target.files[0];
-              if (file) open(file);
+              const files = Array.from(e.target.files);
+              const file = files.find((f) =>
+                /\.(xlsx|xlsb|csv|tsv|md|markdown)$/i.test(f.name),
+              );
+              const images = Object.fromEntries(
+                files
+                  .filter((f) => f.type.startsWith("image/"))
+                  .map((f) => [f.name, f]),
+              );
+              if (file)
+                open(
+                  file,
+                  /\.(md|markdown)$/i.test(file.name) ? images : undefined,
+                );
+              else if (md && local)
+                setAssets((prev) => ({ ...prev, ...images }));
               e.target.value = "";
             }}
           />
@@ -64,6 +84,32 @@ function App() {
       </header>
       {(text || md) && (
         <div className="options">
+          {md && (
+            <>
+              <label>
+                Theme{" "}
+                <select
+                  aria-label="Theme"
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="auto">Auto</option>
+                </select>
+              </label>
+              {local && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={remote}
+                    onChange={(e) => setRemote(e.target.checked)}
+                  />
+                  Remote images
+                </label>
+              )}
+            </>
+          )}
           {text && (
             <>
               <label>
@@ -143,14 +189,24 @@ function App() {
             />
             Custom CSS
           </label>
+          {md && local && (
+            <span>
+              Use Open file to select Markdown and its images together.
+            </span>
+          )}
         </div>
       )}
       <DocMonocle
         markdown={
-          md && custom
+          md
             ? {
-                className: "report",
-                css: ".report h1, .report h2 { color:#6045a1 } .report th { background:#eeeafe } .report blockquote { border-color:#7656b9 }",
+                theme,
+                assets,
+                allowRemoteImages: remote,
+                ...(custom && {
+                  className: "report",
+                  css: ".report h1, .report h2 { color:var(--important) } .report th { background:color-mix(in srgb,var(--important) 14%,var(--paper)) } .report blockquote { border-color:var(--important) }",
+                }),
               }
             : undefined
         }

@@ -44,7 +44,11 @@ export function codeBlock(
     setTimeout(() => (button.textContent = "Copy"), 2000);
   };
   pre.append(code);
-  block.append(pre, button);
+  const bar = document.createElement("div");
+  bar.className = "code-toolbar";
+  bar.textContent = code.className ? language!.slice(0, 30) : "Code";
+  bar.append(button);
+  block.append(bar, pre);
   parent.append(block);
 }
 
