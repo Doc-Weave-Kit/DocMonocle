@@ -2,7 +2,7 @@
 
 Northwind Studio · December 2026 · USD
 
-The team delivered **72 of 120 orders**. Another 24 are in transit. The remaining 24 need a dispatch date.
+The [fulfilment report](#fulfilment-by-status) shows the team delivered **72 of 120 orders**. Another 24 are in transit. The remaining 24 need a dispatch date.
 
 ## Fulfilment by status
 
@@ -13,6 +13,7 @@ The team delivered **72 of 120 orders**. Another 24 are in transit. The remainin
 | Pending | 24 | 20% | $113,566.50 |
 | **Total** | **120** | **100%** | **$553,168.50** |
 
+> [!NOTE]
 > Pending orders account for one fifth of orders and $113,566.50 in booked revenue.
 
 ## Dispatch checklist

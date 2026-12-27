@@ -8,7 +8,18 @@ function App() {
   const name = local ? source.name : source.slice(2);
   const text = /\.[ct]sv$/i.test(name);
   const [delimiter, setDelimiter] = useState("auto");
+  const md = /\.(md|markdown)$/i.test(name);
+  const [header, setHeader] = useState(false);
+  const [row, setRow] = useState("1");
+  const [filters, setFilters] = useState(true);
+  const [freeze, setFreeze] = useState(true);
+  const [custom, setCustom] = useState(false);
   function open(next) {
+    setHeader(typeof next === "string");
+    setRow("1");
+    setFilters(true);
+    setFreeze(true);
+    setCustom(false);
     setEncoding("utf-8");
     setDelimiter("auto");
     set(next);
@@ -51,42 +62,115 @@ function App() {
           />
         </label>
       </header>
-      {text && local && (
+      {(text || md) && (
         <div className="options">
+          {text && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={header}
+                  onChange={(e) => setHeader(e.target.checked)}
+                />
+                Header
+              </label>
+              <label>
+                Row{" "}
+                <input
+                  aria-label="Header row"
+                  type="number"
+                  min="1"
+                  max="10000"
+                  disabled={!header}
+                  value={row}
+                  onChange={(e) => setRow(e.target.value)}
+                  onBlur={(e) => {
+                    if (!row || !e.target.validity.valid) setRow("1");
+                  }}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={!header}
+                  checked={header && filters}
+                  onChange={(e) => setFilters(e.target.checked)}
+                />
+                Filters
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={!header}
+                  checked={header && freeze}
+                  onChange={(e) => setFreeze(e.target.checked)}
+                />
+                Freeze
+              </label>
+            </>
+          )}
+          {text && local && (
+            <>
+              <label>
+                Encoding{" "}
+                <select
+                  value={encoding}
+                  onChange={(e) => setEncoding(e.target.value)}
+                >
+                  <option>utf-8</option>
+                  <option>gbk</option>
+                  <option>gb18030</option>
+                </select>
+              </label>
+              <label>
+                Delimiter{" "}
+                <select
+                  value={delimiter}
+                  onChange={(e) => setDelimiter(e.target.value)}
+                >
+                  <option value="auto">Auto</option>
+                  <option value=",">Comma</option>
+                  <option value={"\t"}>Tab</option>
+                </select>
+              </label>
+            </>
+          )}
           <label>
-            Encoding{" "}
-            <select
-              value={encoding}
-              onChange={(e) => setEncoding(e.target.value)}
-            >
-              <option>utf-8</option>
-              <option>gbk</option>
-              <option>gb18030</option>
-            </select>
-          </label>
-          <label>
-            Delimiter{" "}
-            <select
-              value={delimiter}
-              onChange={(e) => setDelimiter(e.target.value)}
-            >
-              <option value="auto">Auto</option>
-              <option value=",">Comma</option>
-              <option value={"\t"}>Tab</option>
-            </select>
+            <input
+              type="checkbox"
+              checked={custom}
+              onChange={(e) => setCustom(e.target.checked)}
+            />
+            Custom CSS
           </label>
         </div>
       )}
       <DocMonocle
+        markdown={
+          md && custom
+            ? {
+                className: "report",
+                css: ".report h1, .report h2 { color:#6045a1 } .report th { background:#eeeafe } .report blockquote { border-color:#7656b9 }",
+              }
+            : undefined
+        }
         excel={
           text
             ? {
                 csv: {
                   encoding,
                   delimiter,
-                  header: true,
-                  filters: true,
-                  freezeHeader: true,
+                  header,
+                  headerRow:
+                    Number.isInteger(+row) && +row >= 1 && +row <= 10000
+                      ? +row
+                      : 1,
+                  filters: header && filters,
+                  freezeHeader: header && freeze,
+                  ...(custom && {
+                    className: "report",
+                    css: ".report .csv-header {fill:#ded6fc} .report .csv-even {fill:#f5f2ff} .report .csv-values text {fill:#44248a}",
+                  }),
                 },
               }
             : undefined

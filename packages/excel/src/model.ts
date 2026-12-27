@@ -61,6 +61,8 @@ export type Filter = Range & {
   disabled: number[];
 };
 export interface Sheet {
+  /** Delimited text only. Zero means no header. */
+  csvHeader?: number;
   name: string;
   deferred?: boolean;
   paper?: import("./pages.js").Paper;
@@ -104,6 +106,11 @@ export interface DelimitedOptions {
   delimiter?: "," | "\t" | "auto";
   encoding?: "utf-8" | "gbk" | "gb18030";
   header?: boolean;
+  /** One-based logical record. Implies header unless explicitly disabled. */
+  headerRow?: number;
+  className?: string;
+  /** Trusted application CSS scoped to this CSV/TSV preview. */
+  css?: string;
   freezeHeader?: boolean;
   filters?: boolean;
   autoWidth?: boolean;

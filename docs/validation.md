@@ -1,4 +1,4 @@
-# Spreadsheet validation
+# Preview validation
 
 ## Saved results
 
@@ -25,3 +25,10 @@ The browser reuses stationary panes on chart-free sheets. A Chromium test checks
 ## Browser checks
 
 Playwright covers switching XLSX → CSV → XLSB → MD → XLSX under a project subpath, loading local Markdown and TSV without uploads, and the original workbook interactions. The Markdown example summarizes the 120 orders in sample.xlsx. The browser checks also cover a patterned cell with a 90-degree label, sheet-local state and suppressed HTML and image requests. The capture script ran on merge1, panes, wrap and chart_column. No desktop Excel instance was available for a side-by-side visual comparison.
+
+
+## Delimited records and Markdown
+
+- Parser tests cover the default and third-record headers, quoted multiline preambles, CRLF, delimiter detection, positive integer validation, truncation and filters that leave the preamble untouched.
+- Chromium checks exercise the CSV filter menu inside Shadow DOM and retain selections across CSS changes. Local CSV/TSV starts with headers off. The local file test switches the header to row 3 and verifies the resulting data and preamble.
+- Markdown tests check external CSS isolation, class and style replacement, a stable article and scroll position, heading navigation without changing the page hash, duplicate Unicode headings, five alert types, code language classes, and inert document HTML and images.

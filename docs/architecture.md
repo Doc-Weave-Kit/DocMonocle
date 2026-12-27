@@ -32,11 +32,15 @@ The charts module separates series extraction, stack and scale calculations, and
 
 ## Binary and delimited spreadsheets
 
-The XLSB reader consumes bounded BIFF12 records in the worker, producing the same logical row events as the XML reader. The worker resolves binary styles and string runs before it visits sheets. Tables and saved pivot regions use the existing style model. The CSV/TSV reader incrementally decodes text, keeps quoted field state across buffers and emits cells directly. It never interprets formulas.
+The XLSB reader consumes bounded BIFF12 records in the worker, producing the same logical row events as the XML reader. The worker resolves binary styles and string runs before it visits sheets. Tables and saved pivot regions use the existing style model. The CSV/TSV reader incrementally decodes text, keeps quoted field state across buffers and emits cells directly. It never interprets formulas. Separator detection skips quoted newlines up to the selected logical header. The header starts the filter range. Preamble records remain visible. Freezing includes the preamble and falls back to scrolling if the frozen block would fill the viewport.
 
 ## Markdown
 
-A separate worker runs the Marked lexer for GFM input. Only known tokens become DOM elements inside an isolated shadow root. HTML remains text and images use their labels. The worker terminates on success, cancellation or failure.
+A separate worker runs the Marked lexer for GFM input. Only known tokens become DOM elements inside an isolated shadow root. HTML remains text and images use their labels. The worker identifies top-level alerts and terminates on success, cancellation or failure. Heading links navigate inside the preview. Each instance owns its IDs.
+
+## Scoped styles
+
+Markdown and delimited grids each attach an open shadow root. Application classes extend the internal article or grid frame and trusted CSS is set as style text in that root. The Markdown defaults are in a CSS layer so application selectors can override them. React updates presentation independently of parsing, preserving the current view. External CSS can still affect inherited properties. Shadow DOM does not restrict network requests made by application CSS.
 
 ## Extension points
 

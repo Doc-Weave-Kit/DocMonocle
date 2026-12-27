@@ -389,6 +389,27 @@ export function pane(
     edges = svg("g", { "shape-rendering": "crispEdges" }),
     controls = svg("g");
   root.append(bg, words, edges, controls);
+  // One band per visible record covers empty fields without allocating cells.
+  if (sheet.csvHeader !== undefined) {
+    words.setAttribute("class", "csv-values");
+    const width = x.start(sheet.cols + 1);
+    for (const r of rows) {
+      if (r > sheet.count) break;
+      const header = r === sheet.csvHeader;
+      const alternate = r > sheet.csvHeader && (r - sheet.csvHeader) % 2 === 0;
+      bg.append(
+        svg("rect", {
+          "data-record": r,
+          class: header ? "csv-header" : alternate ? "csv-even" : "csv-odd",
+          x: 0,
+          y: y.start(r),
+          width,
+          height: y.size(r),
+          fill: header || alternate ? "#f6f8fa" : "#fff",
+        }),
+      );
+    }
+  }
   if (s.grid) {
     const d =
       cols
@@ -397,7 +418,13 @@ export function pane(
       rows
         .map((r) => "M" + left + " " + y.start(r) + "h" + rect.width)
         .join("");
-    bg.append(svg("path", { d, stroke: "#d9dce0", fill: "none" }));
+    bg.append(
+      svg("path", {
+        d,
+        stroke: sheet.csvHeader === undefined ? "#d9dce0" : "#d1d9e0",
+        fill: "none",
+      }),
+    );
   }
   function* visibleText(): Generator<[string, string]> {
     for (const r of rows) {
@@ -554,7 +581,10 @@ export function pane(
       const active = s.filters![fi].has(c) || sheet.filters[fi].unsupported;
       const g = svg("svg", {
         x: w - button,
-        y: h - button,
+        y:
+          sheet.csvHeader === undefined
+            ? h - button
+            : t + (b.height - button) / 2,
         width: button,
         height: button,
         viewBox: "0 0 18 18",

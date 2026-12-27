@@ -115,6 +115,7 @@ function parseAsync(
       format,
       csv,
     } = options;
+    const { css, className, ...delimited } = csv ?? {};
     worker.postMessage(
       {
         bytes,
@@ -125,7 +126,7 @@ function parseAsync(
           lazySheets,
           initialSheet,
           format,
-          csv,
+          csv: csv && delimited,
         },
       },
       [bytes],

@@ -752,3 +752,41 @@ test("date categories, theme luminance and linear trend stay attached to the sav
     "layout",
   );
 });
+
+test("CSV headerRow selects a logical record and excludes the preamble from filtering", () => {
+  const input =
+    '"Report, Dec\r\n2026"\r\nMetadata\r\nId\tTeam\r\n001\tEast\r\n002\tWest';
+  const read = (csv, maxRows) =>
+    parse(strToU8(input).buffer, { format: "csv", csv, maxRows }).sheets[0];
+  const opts = {
+    header: true,
+    headerRow: 3,
+    freezeHeader: true,
+    filters: true,
+  };
+  const sheet = read(opts);
+  assert.equal(sheet.freezeY, 3);
+  assert.equal(sheet.rows.get(1).get(1).style, 0);
+  assert.equal(sheet.rows.get(3).get(2).style, 1);
+  assert.equal(sheet.rows.get(4).get(1).text, "001");
+  assert.equal(sheet.filters[0].r, 3);
+  assert.equal(sheet.filters[0].endR, 5);
+  const choices = initial(sheet);
+  choices[0].set(2, new Set(["West"]));
+  assert.deepEqual(
+    [...hiddenMask(sheet, choices, new Set([0])).slice(1, 6)],
+    [0, 0, 0, 1, 0],
+  );
+  assert.equal(read({ filters: true }).filters[0].r, 1);
+  assert.equal(read({ headerRow: 3 }).filters.length, 0);
+  assert.equal(read({ headerRow: 3 }).rows.get(3).get(1).style, 1);
+  assert.equal(read().csvHeader, 0);
+  assert.equal(read({ ...opts, header: false }).filters.length, 0);
+  for (const s of [read(opts, 2), read({ ...opts, headerRow: 10 })]) {
+    assert.equal(s.freezeY, 0);
+    assert.equal(s.filters.length, 0);
+    assert.match([...s.warnings].join(), /outside the loaded records/);
+  }
+  for (const headerRow of [0, -1, 1.5, Infinity, NaN])
+    assert.throws(() => read({ ...opts, headerRow }), /headerRow/);
+});

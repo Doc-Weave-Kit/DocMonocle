@@ -32,7 +32,7 @@ export function showMenu(
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (!menu.contains(e.target as Node)) close();
+      if (!e.composedPath().includes(menu)) close();
     },
     { signal: events.signal, capture: true },
   );
@@ -45,7 +45,7 @@ export function showMenu(
       Math.max(0, Math.min(x, host.clientWidth - menu.offsetWidth)) + "px";
     menu.style.top =
       Math.max(0, Math.min(y, host.clientHeight - menu.offsetHeight)) + "px";
-    if (!menu.contains(document.activeElement))
+    if (!menu.matches(":focus-within"))
       menu.querySelector("button")?.focus({ preventScroll: true });
   }
   return { menu, close };

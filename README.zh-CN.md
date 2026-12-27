@@ -101,16 +101,57 @@ export function Preview({ file }: { file?: Source }) {
 
 表格向辅助技术提供当前单元格地址、筛选列标题及内容。选中带链接的单元格后按 Enter 即可打开链接。
 
+XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部跳转，优先保留已保存的显示文本。
+
 ## CSV / TSV
 
-根据文件名或 URL 扩展名选择解析器。传入字节时使用 `<DocMonocle type="csv" source={bytes} excel={{maxRows: 10000, csv: {header: true, freezeHeader: true, filters: true}}} />`。通过 `csv.delimiter` 指定逗号或制表符以覆盖自动检测。编码默认为 UTF-8，可通过 `csv.encoding` 选择 `gbk` 或 `gb18030`。可用 `autoWidth: false` 关闭自动列宽。默认最多预览 1 万行，含表头。组件默认不开启表头，演示页默认开启。字段始终为文本。XLSX 的 HYPERLINK 支持常量、同表单元格引用、简单拼接和内部跳转，优先保留已保存的显示文本。
+组件和演示页打开本地文件时默认关闭表头和筛选。演示页的内置 CSV 样例会开启这两项。开启表头后默认使用第一条记录。以下示例将第三条记录设为表头。
 
+```jsx
+<DocMonocle
+  source={bytes}
+  type="csv"
+  excel={{
+    maxRows: 10000,
+    csv: {
+      header: true,
+      headerRow: 3,
+      filters: true,
+      freezeHeader: true,
+      className: "orders",
+      css: ".orders .csv-header { fill: #e8efff }",
+    },
+  }}
+/>
+```
+
+- `headerRow` 从 1 开始，带引号字段内的换行不计为新记录。`headerRow` 或 `filters: true` 可单独开启表头，显式 `header: false` 优先。筛选仅作用于表头之后的已加载记录。`freezeHeader` 冻结开头到表头的所有行，空间不足时允许整表滚动。
+- `maxRows` 默认 10,000，包含说明行和表头。表头超出已加载范围时显示提示，跳过冻结和筛选。行号必须为正整数。
+- 文件名或 URL 可自动识别格式。分隔符优先从表头检测，可通过 `delimiter` 指定逗号或制表符。`encoding` 默认为 UTF-8，可选 `gbk` 或 `gb18030`。`autoWidth: false` 关闭自动列宽。字段始终保留为文本。
+- CSV/TSV 在独立 Shadow DOM 内使用 SVG 网格。通过 `.csv-body`、`.csv-header`、`.csv-even`、`.csv-odd` 和 `.csv-values text` 定制样式，颜色使用 `fill`。可调用 `ref.current.excel.setCsvStyles?.({ className, css })`。
 
 ## XLSB
 
 可传入 File、URL，或使用 `type="xlsb"`。Worker 按需读取 BIFF12 记录，与 XLSX 共用表格、样式、筛选、绘图、图表缓存及导航。支持常用格式、公式缓存、富文本、合并、分组、链接、已保存的透视表单元格、简单数值条件格式、色阶、数据条、部分图标集和区域引用迷你图。二进制批注、任意条件公式、自定义透视布局及日期轴迷你图尚不完整。不刷新数据，不执行宏。详见[验证记录](docs/validation.md)。
 
-
 ## Markdown
 
-通过 **Open file** 打开本地 .md 或 .markdown 文件，也可使用 `<DocMonocle source={bytes} type="md" onMarkdownReady={view => console.log(view.article)} />`。原生插件为 `@docmonocle/react/markdown` 导出的 `markdown()`。组件 ref 分别提供 `markdown` 和 `excel`。独立 Worker 通过 Marked 解析 GFM 表格、任务列表等。原始 HTML 以文本显示，图片只显示替代文字，仅允许点击 HTTP(S) 和 mailto 链接。支持 2 MiB 以内的 UTF-8 文件。若 CSP 限制 Blob Worker，可自行托管 `markdown-worker.js`，通过 `markdownWorkerUrl` 指定地址，原生插件使用 `workerUrl`。
+```jsx
+<DocMonocle
+  source={bytes}
+  type="md"
+  markdown={{
+    className: "report",
+    css: ".report h1 { color: #3455a0 } .report th { background: #eef3ff }",
+  }}
+  onMarkdownReady={view => console.log(view.article)}
+/>
+```
+
+默认采用 GitHub 风格浅色主题。可通过 **Open file** 打开本地 .md 或 .markdown 文件。Worker 通过 Marked 解析 GFM，支持表格、删除线、任务列表、代码块、文内标题跳转及五类顶层提示块。原始 HTML 显示为文本，图片仅显示替代文字。只启用 HTTP(S)、mailto 和文内标题链接。没有仓库相对路径解析、自动目录、脚注、语法高亮、数学公式或 Mermaid 渲染。
+
+原生插件为 `@docmonocle/react/markdown` 导出的 `markdown({ className, css, workerUrl })`。可通过 `ref.current.markdown.setStyles({ className, css })` 更新样式，调用 `setStyles()` 恢复默认。支持 2 MiB 以内的 UTF-8 文件。若 CSP 限制 Blob Worker，可自行托管 `markdown-worker.js` 并设置 `markdownWorkerUrl`。
+
+### 样式隔离
+
+组件外层的 `className` 只作用于宿主。`markdown.className` 追加到 Shadow DOM 内的 `article.markdown-body`，`excel.csv.className` 追加到 `.csv-body`。把相应样式放入各自的 `css` 字符串。更新样式时无需重新解析文件。**只使用可信应用代码提供的 CSS**，`url()` 或 `@import` 可能发起网络请求。请勿将文档内容拼接到样式中。

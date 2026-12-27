@@ -1,17 +1,24 @@
 import { emptySheet } from "./sheet.js";
 import type { Book, Cell, ParseOptions } from "./model.js";
 
-// Count separators outside quotes on the first logical record.
-function detect(text: string, fallback: "," | "\t") {
+// All supported encodings preserve the ASCII separator, quote and newline
+// bytes. Inspect the selected record without decoding or buffering the preamble.
+function detect(bytes: Uint8Array, record: number, fallback: "," | "\t") {
   let commas = 0,
     tabs = 0,
-    quoted = false;
-  for (const ch of text) {
-    if (ch === '"') quoted = !quoted;
+    quoted = false,
+    row = 1;
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === 34) quoted = !quoted;
     if (quoted) continue;
-    if (ch === "\n" || ch === "\r") break;
-    if (ch === ",") commas++;
-    if (ch === "\t") tabs++;
+    if (b === 10 || b === 13) {
+      if (row++ === record) break;
+      if (b === 13 && bytes[i + 1] === 10) i++;
+    } else if (row === record) {
+      if (b === 44) commas++;
+      if (b === 9) tabs++;
+    }
   }
   return commas === tabs ? fallback : commas > tabs ? "," : "\t";
 }
@@ -24,9 +31,19 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
   const sheet = emptySheet(options.format === "tsv" ? "TSV" : "CSV");
   const decoder = new TextDecoder(cfg.encoding ?? "utf-8", { fatal: true });
   const bytes = new Uint8Array(data);
-  const header = cfg.header ?? false;
-  let delim = cfg.delimiter,
-    r = 1,
+  const enabled = cfg.header ?? (cfg.headerRow !== undefined || !!cfg.filters);
+  const header = enabled ? (cfg.headerRow ?? 1) : 0;
+  if (enabled && (!Number.isSafeInteger(header) || header < 1))
+    throw Error("csv.headerRow must be a positive integer");
+  const delim =
+    !cfg.delimiter || cfg.delimiter === "auto"
+      ? detect(
+          bytes,
+          header && header <= limit ? header : 1,
+          options.format === "tsv" ? "\t" : ",",
+        )
+      : cfg.delimiter;
+  let r = 1,
     c = 1,
     total = 0,
     field = "",
@@ -39,8 +56,8 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
     if (c > 16384 || ++total > 1000000 || r > 500000)
       throw Error("Delimited data exceeds preview limits. Reduce maxRows.");
     if (field) {
-      row.set(c, { text: field, style: header && r === 1 ? 1 : 0 });
-      if (/[\r\n]/.test(field)) sheet.automatic.add(r);
+      row.set(c, { text: field, style: r === header ? 1 : 0 });
+      if (r === header || /[\r\n]/.test(field)) sheet.automatic.add(r);
       if (cfg.autoWidth !== false) {
         let max = 0,
           n = 0;
@@ -54,7 +71,7 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
           c,
           Math.max(
             sheet.widths.get(c) ?? 10,
-            Math.min(60, max + (header && r === 1 && cfg.filters ? 7 : 3)),
+            Math.min(60, max + (r === header && cfg.filters ? 8 : 4)),
           ),
         );
       }
@@ -76,8 +93,6 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
     const text = decoder.decode(bytes.subarray(i, i + 65536), {
       stream: i + 65536 < bytes.length,
     });
-    if (!delim || delim === "auto")
-      delim = detect(text, options.format === "tsv" ? "\t" : ",");
     for (const ch of text) {
       if (skipLF) {
         skipLF = false;
@@ -111,10 +126,15 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
   }
   if (quoted) throw Error("Unterminated quoted field");
   if (started) newline();
-  if (header && cfg.freezeHeader) sheet.freezeY = 1;
-  if (header && cfg.filters)
+  sheet.csvHeader = header && sheet.rows.has(header) ? header : 0;
+  if (header && !sheet.csvHeader)
+    sheet.warnings.add(
+      "Header row " + header + " is outside the loaded records.",
+    );
+  if (sheet.csvHeader && cfg.freezeHeader) sheet.freezeY = header;
+  if (sheet.csvHeader && cfg.filters)
     sheet.filters.push({
-      r: 1,
+      r: header,
       c: 1,
       endC: sheet.cols,
       endR: sheet.count,
@@ -122,13 +142,29 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
       disabled: [],
       unsupported: false,
     });
+  sheet.defaultHeight = 24;
+  const font = { name: "Segoe UI", size: 10.5, color: "#1f2328" };
   return {
     sheets: [sheet],
     active: 0,
-    normalFont: {},
+    normalFont: font,
     styles: [
-      { font: {}, edges: {}, format: 0, wrap: true },
-      { font: { bold: true }, bg: "#e6f3ec", edges: {}, format: 0, wrap: true },
+      {
+        font,
+        vertical: "center",
+        indent: 0.6,
+        edges: {},
+        format: 0,
+        wrap: true,
+      },
+      {
+        font: { ...font, bold: true },
+        vertical: "center",
+        indent: 0.6,
+        edges: {},
+        format: 0,
+        wrap: true,
+      },
     ],
   };
 }

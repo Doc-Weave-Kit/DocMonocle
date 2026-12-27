@@ -1,4 +1,8 @@
-import { markdown, type MarkdownView } from "../../markdown/src/index.js";
+import {
+  markdown,
+  type MarkdownView,
+  type MarkdownStyleOptions,
+} from "../../markdown/src/index.js";
 import {
   forwardRef,
   useEffect,
@@ -14,7 +18,14 @@ import {
   type ExcelView,
   type ExcelOptions,
 } from "../../excel/src/index.js";
-export type { Source, Phase, ExcelView, ExcelOptions, MarkdownView };
+export type {
+  Source,
+  Phase,
+  ExcelView,
+  ExcelOptions,
+  MarkdownView,
+  MarkdownStyleOptions,
+};
 export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
   readonly markdown?: MarkdownView;
@@ -24,6 +35,7 @@ export interface DocMonocleProps {
   source?: Source | null;
   type?: ExcelOptions["format"] | "md" | "markdown";
   markdownWorkerUrl?: string;
+  markdown?: MarkdownStyleOptions;
   onMarkdownReady?: (view: MarkdownView) => void;
   excel?: ExcelOptions;
   zoom?: number;
@@ -84,7 +96,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       ReturnType<typeof createViewer<ExcelView | MarkdownView>> | undefined
     >(undefined);
     const config = JSON.stringify([
-      props.excel,
+      {
+        ...props.excel,
+        csv: { ...props.excel?.csv, css: undefined, className: undefined },
+      },
       props.fonts,
       props.workerUrl,
       props.markdownWorkerUrl,
@@ -136,7 +151,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
             onSheetChange: (name, index) =>
               latest.current.onSheetChange?.(name, index),
           }),
-          markdown({ workerUrl: p.markdownWorkerUrl }),
+          markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
         ],
         onProgress: (phase) => {
           if (live) latest.current.onProgress?.(phase);
@@ -147,8 +162,15 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
         (view) => {
           if (!live) return;
           setDone({ source, config, type });
-          if ("article" in view) latest.current.onMarkdownReady?.(view);
-          else latest.current.onReady?.(view);
+          if ("article" in view) {
+            if (latest.current.markdown !== p.markdown)
+              view.setStyles(latest.current.markdown);
+            latest.current.onMarkdownReady?.(view);
+          } else {
+            if (latest.current.excel?.csv !== p.excel?.csv)
+              view.setCsvStyles?.(latest.current.excel?.csv);
+            latest.current.onReady?.(view);
+          }
         },
         (cause) => {
           if (!live) return;
@@ -169,6 +191,15 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
         viewer.current = undefined;
       };
     }, [source, type, config]);
+    useEffect(() => {
+      const view = viewer.current?.document;
+      if (view && "article" in view) view.setStyles(latest.current.markdown);
+    }, [props.markdown?.css, props.markdown?.className]);
+    useEffect(() => {
+      const view = viewer.current?.document;
+      if (view && "setCsvStyles" in view)
+        view.setCsvStyles?.(latest.current.excel?.csv);
+    }, [props.excel?.csv?.css, props.excel?.csv?.className]);
     useEffect(() => {
       viewer.current?.setZoom(zoom);
     }, [zoom]);

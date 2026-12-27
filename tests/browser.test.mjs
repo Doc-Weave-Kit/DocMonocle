@@ -29,7 +29,7 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
  import {DocMonocle} from './dist/index.js'
  const root=createRoot(document.querySelector('main')),ref=React.createRef()
  window.events=[];window.viewer=ref
- window.draw=(source,custom=false,excel)=>root.render(<DocMonocle ref={ref} source={source} height={500} excel={excel}
+ window.draw=(source,custom=false,excel,markdown)=>root.render(<DocMonocle markdown={markdown} ref={ref} source={source} height={500} excel={excel}
  loadingIcon={custom?<i data-icon="custom">◇</i>:undefined}
  loadingText={custom?<strong>Opening file</strong>:undefined}
  onProgress={v=>events.push(v)} onReady={()=>events.push('mounted')} onError={()=>events.push('failed')}/>)
@@ -383,6 +383,66 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     rotated.y + rotated.height <=
       (await grid.getByText("Standard").boundingBox()).y,
   );
+  await p.addStyleTag({ content: "h1, .report h1 {color:red !important}" });
+  await p.evaluate(() => draw("/sample.md"));
+  const heading = p.locator("article h1");
+  await heading.waitFor();
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(31, 35, 40)",
+  );
+  assert.equal(await p.locator("article code.language-sql").count(), 1);
+  await p.evaluate(() => {
+    window.original = viewer.current.markdown.article;
+    window.phaseCount = events.length;
+    draw("/sample.md", false, undefined, {
+      className: "report compact",
+      css: "main { display:none } .report h1 { color:#123456 }",
+    });
+  });
+  await p.locator("article.markdown-body.report.compact").waitFor();
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(18, 52, 86)",
+  );
+  await p.getByText("fulfilment report").click();
+  assert.equal(await p.evaluate(() => location.hash), "");
+  assert.equal(
+    await p.evaluate(() => original.getRootNode().activeElement.id),
+    "fulfilment-by-status",
+  );
+  const top = await p.evaluate(() => original.getRootNode().host.scrollTop);
+  assert.ok(top > 0);
+  await p.evaluate(() => draw("/sample.md"));
+  await p.locator("article.report").waitFor({ state: "detached" });
+  assert.equal(
+    await p.evaluate(() => original.getRootNode().host.scrollTop),
+    top,
+  );
+  assert.equal(
+    await p.evaluate(
+      () =>
+        viewer.current.markdown.article === original &&
+        events.length === phaseCount,
+    ),
+    true,
+  );
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(31, 35, 40)",
+  );
+  await p.evaluate(() =>
+    viewer.current.markdown.setStyles({
+      className: "native",
+      css: "h1 {color:navy}",
+    }),
+  );
+  assert.equal(
+    await p
+      .locator("article.native h1")
+      .evaluate((el) => getComputedStyle(el).color),
+    "rgb(0, 0, 128)",
+  );
   await p.evaluate(() => dispose());
   assert.equal(await grid.count(), 0);
   assert.deepEqual(errors, []);
@@ -412,12 +472,40 @@ test("Pages demo loads from a project path and opens local files without uploads
   await sample.selectOption({ label: "CSV" });
   await page.getByRole("tab", { name: "CSV" }).waitFor();
   await page.getByRole("grid").getByText("TX-1", { exact: true }).waitFor();
+  const custom = page.getByLabel("Custom CSS");
+  await custom.check();
+  assert.equal(
+    await page
+      .locator(".report .csv-header")
+      .first()
+      .evaluate((el) => getComputedStyle(el).fill),
+    "rgb(222, 214, 252)",
+  );
+  await page.locator('[data-filter="0"][data-column="2"]').click();
+  await page.getByLabel("(Select All)").uncheck();
+  await page.getByLabel("East", { exact: true }).check();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await page.getByText("TX-1", { exact: true }).waitFor({ state: "detached" });
+  await custom.uncheck();
+  await page.locator(".csv-body.report").waitFor({ state: "detached" });
+  assert.equal(await page.getByText("TX-1", { exact: true }).count(), 0);
+  await page.getByText("TX-2", { exact: true }).waitFor();
   await sample.selectOption({ label: "XLSB" });
   await page.getByRole("tab", { name: "Transactions 2" }).click();
   await page.getByRole("grid").getByText("TX-21", { exact: true }).waitFor();
   await sample.selectOption({ label: "MD" });
   await page.getByRole("heading", { name: "December order review" }).waitFor();
   assert.equal(await page.locator("article tbody tr").count(), 4);
+  assert.equal(
+    await page
+      .locator(".markdown-alert-note .markdown-alert-title")
+      .innerText(),
+    "Note",
+  );
+  await custom.check();
+  await page.locator("article.report").waitFor();
+  await custom.uncheck();
+  await page.locator("article.report").waitFor({ state: "detached" });
   assert.equal(
     await page
       .locator("article .table")
@@ -501,5 +589,43 @@ test("Pages demo loads from a project path and opens local files without uploads
   });
   await page.getByRole("grid").getByText("0012", { exact: true }).waitFor();
   assert.equal(await page.locator("article").count(), 0);
+  assert.equal(await page.locator("[data-filter]").count(), 0);
+  await local.setInputFiles({
+    name: "preface.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Report\nDecember\nID,Team\n001,East\n002,West"),
+  });
+  const csvGrid = page.getByRole("grid");
+  await csvGrid.getByText("Report", { exact: true }).waitFor();
+  await page.getByLabel("Header", { exact: true }).check();
+  await page.getByLabel("Header row").fill("3");
+  await csvGrid.locator(".csv-header[data-record='3']").first().waitFor();
+  await page.locator('[data-filter="0"][data-column="2"]').click();
+  await page.getByLabel("West", { exact: true }).uncheck();
+  assert.equal(await page.getByLabel("Team", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await csvGrid
+    .getByText("West", { exact: true })
+    .waitFor({ state: "detached" });
+  for (const text of ["Report", "December", "Team", "East"])
+    await csvGrid.getByText(text, { exact: true }).waitFor();
+  await local.setInputFiles({
+    name: "alerts.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(
+      "## 测试\n\n## 测试\n\n" +
+        ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]
+          .map((name) => "> [!" + name + "]\n> **Body**")
+          .join("\n\n") +
+        "\n\n> Regular quote\n\n<style>article{display:none}</style>",
+    ),
+  });
+  await page.locator("article h2#测试-1").waitFor();
+  assert.equal(await page.locator(".markdown-alert strong").count(), 5);
+  assert.equal(await page.locator("article style").count(), 0);
+  assert.equal(
+    await page.locator("blockquote:not(.markdown-alert)").count(),
+    1,
+  );
   assert.deepEqual(network, before);
 });

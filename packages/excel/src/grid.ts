@@ -9,6 +9,7 @@ import {
   label,
   range,
   type Book,
+  type DelimitedOptions,
   type ExcelOptions,
   type Range,
 } from "./model.js";
@@ -46,7 +47,22 @@ export function grid(
     tabs = document.createElement("div");
   frame.style.cssText =
     'position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;font:13px "Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none;color:#24282b';
-  host.append(frame);
+  let mount = frame;
+  let setCsvStyles:
+    | ((options?: Pick<DelimitedOptions, "className" | "css">) => void)
+    | undefined;
+  if (book.sheets[0]?.csvHeader !== undefined) {
+    mount = document.createElement("div");
+    const shadow = mount.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    setCsvStyles = ({ className, css } = {}) => {
+      style.textContent = css ?? "";
+      frame.className = ["csv-body", className].filter(Boolean).join(" ");
+    };
+    setCsvStyles(opt.csv);
+    shadow.append(style, frame);
+  }
+  host.append(mount);
   scroll.style.cssText =
     "flex:1;min-height:0;overflow:auto;position:relative;outline:none;overscroll-behavior:contain;overflow-anchor:none";
   scroll.tabIndex = 0;
@@ -88,7 +104,9 @@ export function grid(
     popup.menu.style.lineHeight = "1.5";
     for (const line of [
       ...messages(),
-      "Download the workbook and open it in Excel for the full view.",
+      ...(sheet.csvHeader !== undefined
+        ? []
+        : ["Download the workbook and open it in Excel for the full view."]),
     ]) {
       const p = document.createElement("div");
       p.textContent = line;
@@ -460,6 +478,8 @@ export function grid(
       y.start(sheet.freezeY + 1),
       Math.max(0, scroll.clientHeight - T - 24),
     );
+    // A long CSV preamble must not trap records behind a clipped frozen pane.
+    if (sheet.csvHeader && fy < y.start(sheet.freezeY + 1)) fy = 0;
     scene = {
       charts,
       sheet,
@@ -990,7 +1010,7 @@ export function grid(
     observer.disconnect();
     cancelAnimationFrame(raf);
     for (const url of images.values()) URL.revokeObjectURL(url);
-    frame.remove();
+    mount.remove();
   }
   function setZoom(value: number) {
     const next = Number.isFinite(value)
@@ -1013,6 +1033,7 @@ export function grid(
     destroy,
     setZoom,
     setPageBreaks,
+    setCsvStyles,
     selectSheet,
     clearFilters,
     resetView,

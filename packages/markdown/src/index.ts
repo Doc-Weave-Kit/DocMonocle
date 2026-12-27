@@ -1,11 +1,19 @@
 import type { Plugin, DocumentView } from "../../core/src/index.js";
 import type { Token, MarkedToken } from "marked";
 
+import { githubLight } from "./theme.js";
+
 declare const __MARKDOWN_SOURCE__: string;
 export interface MarkdownView extends DocumentView {
   readonly article: HTMLElement;
+  setStyles(options?: MarkdownStyleOptions): void;
 }
-export interface MarkdownOptions {
+export interface MarkdownStyleOptions {
+  className?: string;
+  /** Trusted application CSS. Never use styles supplied by a document. */
+  css?: string;
+}
+export interface MarkdownOptions extends MarkdownStyleOptions {
   workerUrl?: string;
 }
 function lex(data: ArrayBuffer, signal: AbortSignal, workerUrl?: string) {
@@ -68,7 +76,18 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
       case "heading":
         nested(element("h" + t.depth), t.tokens);
         break;
-      case "blockquote":
+      case "blockquote": {
+        const quote = element("blockquote");
+        const { alert } = t as typeof t & { alert?: string };
+        if (alert) {
+          quote.className = "markdown-alert markdown-alert-" + alert;
+          const title = element("p", quote);
+          title.className = "markdown-alert-title";
+          title.textContent = alert[0].toUpperCase() + alert.slice(1);
+        }
+        nested(quote, t.tokens);
+        break;
+      }
       case "strong":
       case "em":
       case "del":
@@ -77,9 +96,14 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
       case "paragraph":
         nested(element("p"), t.tokens);
         break;
-      case "code":
-        element("code", element("pre")).textContent = t.text;
+      case "code": {
+        const code = element("code", element("pre"));
+        const lang = t.lang?.split(/\s+/, 1)[0];
+        if (lang && /^[\w+#.-]+$/.test(lang))
+          code.className = "language-" + lang;
+        code.textContent = t.text;
         break;
+      }
       case "codespan":
         element("code").textContent = t.text;
         break;
@@ -99,6 +123,30 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
         break;
       }
       case "link": {
+        if (t.href.startsWith("#") && t.href.length > 1) {
+          const link = element("a") as HTMLAnchorElement;
+          link.setAttribute("href", t.href);
+          link.onclick = (event) => {
+            event.preventDefault();
+            const root = link.getRootNode() as ShadowRoot;
+            let id = t.href.slice(1);
+            try {
+              id = decodeURIComponent(id);
+            } catch {
+              return;
+            }
+            const heading = root.getElementById(id);
+            if (!heading) return;
+            const host = root.host;
+            host.scrollTop +=
+              heading.getBoundingClientRect().top -
+              host.getBoundingClientRect().top -
+              16;
+            heading.focus({ preventScroll: true });
+          };
+          nested(link, t.tokens);
+          break;
+        }
         if (!/^(?:https?:\/\/|mailto:)/i.test(t.href)) {
           nested(parent, t.tokens);
           break;
@@ -121,7 +169,7 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
       case "list_item": {
         const li = element("li");
         if (t.task) {
-          li.style.listStyle = "none";
+          li.className = "task-list-item";
           const box = element("input", li) as HTMLInputElement;
           box.type = "checkbox";
           box.disabled = true;
@@ -140,13 +188,34 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
           const tr = element("tr", i ? body : head);
           row.forEach((cell, j) => {
             const el = element(i ? "td" : "th", tr);
-            el.style.textAlign = t.align[j] ?? "left";
+            if (t.align[j]) el.dataset.align = t.align[j]!;
             nested(el, cell.tokens);
           });
         });
         break;
       }
     }
+  }
+}
+// Keep fragment IDs local to this preview, including duplicate headings.
+function headingIds(article: HTMLElement) {
+  const used = new Map<string, number>();
+  for (const heading of article.querySelectorAll<HTMLElement>(
+    "h1,h2,h3,h4,h5,h6",
+  )) {
+    const base =
+      (heading.textContent ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "")
+        .replace(/ /g, "-") || "section";
+    let id = base,
+      n = used.get(base) ?? 0;
+    while (used.has(id)) id = base + "-" + ++n;
+    used.set(base, n);
+    used.set(id, 0);
+    heading.id = id;
+    heading.tabIndex = -1;
   }
 }
 export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
@@ -157,30 +226,31 @@ export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
       signal.throwIfAborted();
       progress("rendering");
       const root = document.createElement("div");
-      root.style.cssText =
-        "container-type:inline-size;height:100%;overflow:auto;background:white;color:#1b2e28";
-      const shadow = root.attachShadow({ mode: "open" }),
-        style = document.createElement("style"),
-        article = document.createElement("article");
-      style.textContent = `
-   article{max-width:54em;margin:auto;padding:1.2em 2em 3em;line-height:1.65;font-family:system-ui,sans-serif;overflow-wrap:anywhere}
-   h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.25em 0 .5em}h1,h2{padding-bottom:.3em;border-bottom:1px solid #dce5e2}
-   article>:first-child{margin-top:0}pre,code{font-family:ui-monospace,monospace;background:#f4f6f5;border-radius:4px}pre{padding:1em;overflow:auto}
-   blockquote{color:#526a60;margin-left:0;padding-left:1em;border-left:4px solid #bad1c6}
-   a{color:#076c50}table{border-collapse:collapse}th,td{padding:.4em .8em;border:1px solid #d6e1dd}th{background:#eff6f2}
-   .table{overflow-x:auto;overflow-wrap:normal}th,td{white-space:nowrap}
-   @container(max-width:520px){article{padding:1em}table{font-size:.85em}th,td{padding:.36em .46em}h1{font-size:1.6em}}`;
+      const shadow = root.attachShadow({ mode: "open" });
+      const base = document.createElement("style");
+      base.textContent = githubLight;
+      const custom = document.createElement("style");
+      const article = document.createElement("article");
+      function setStyles({ className, css }: MarkdownStyleOptions = {}) {
+        article.className = ["markdown-body", className]
+          .filter(Boolean)
+          .join(" ");
+        custom.textContent = css ?? "";
+      }
+      setStyles(options);
       render(article, tokens);
+      headingIds(article);
       article.tabIndex = 0;
-      shadow.append(style, article);
+      shadow.append(base, custom, article);
       host.append(root);
       const setZoom = (z: number) =>
-        (article.style.fontSize =
+        (root.style.fontSize =
           (Number.isFinite(z) ? Math.min(4, Math.max(0.25, z)) : 1) * 16 +
           "px");
       setZoom(zoom);
       return {
         article,
+        setStyles,
         setZoom,
         destroy() {
           root.remove();
