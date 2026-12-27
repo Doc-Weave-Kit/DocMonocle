@@ -1,7 +1,0 @@
-# DocMonocle development
-
-- Keep framework code in adapters. Preserve the read-only source and sheet-local view state.
-- Follow docs/architecture.md for plugin boundaries. Keep file parsing off the UI thread.
-- Run npm ci and npx playwright install chromium on a fresh checkout, then npm test. Use CHROMIUM_PATH for an existing browser.
-- For rendering changes inspect the playground with sample.xlsx. Distinguish browser smoke tests from Excel reference comparisons.
-- Update both README files for public API changes. Keep generated dist output out of Git.
