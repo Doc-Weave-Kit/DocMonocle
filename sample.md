@@ -2,7 +2,7 @@
 
 Northwind Studio · December 2026 · USD
 
-The [fulfilment report](#fulfilment-by-status) shows the team delivered **72 of 120 orders**. Another 24 are in transit. The remaining 24 need a dispatch date.
+The [fulfilment report](#fulfilment-by-status) shows the team delivered **72 of 120 orders**. Another 24 are in transit. The remaining 24 need a dispatch date.[^status]
 
 ## Fulfilment by status
 
@@ -26,6 +26,15 @@ The [fulfilment report](#fulfilment-by-status) shows the team delivered **72 of 
 
 Select **XLSX** in the sample menu. On the *Orders* sheet, filter the `Status` column to **Pending**. The first matching order is `NW-8024`.
 
+<details>
+<summary>View the original worksheet</summary>
+
+![Orders worksheet](./preview.png)
+
+[Open the workbook](./sample.xlsx)
+
+</details>
+
 The following example groups order records by their saved status.
 
 ```sql
@@ -36,3 +45,5 @@ ORDER BY revenue DESC
 ```
 
 [DocMonocle on GitHub](https://github.com/Doc-Weave-Kit/DocMonocle)
+
+[^status]: Status counts reflect the saved workbook. Filtering the preview does not change these totals.
