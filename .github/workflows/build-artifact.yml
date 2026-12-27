@@ -1,0 +1,68 @@
+name: Build offline npm package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Pack self-contained distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/docmonocle-package" "$GITHUB_WORKSPACE/artifacts"
+          cp -R dist README.md README.zh-CN.md LICENSE "$RUNNER_TEMP/docmonocle-package/"
+          mkdir -p "$RUNNER_TEMP/docmonocle-package/docs"
+          cp docs/preview.png "$RUNNER_TEMP/docmonocle-package/docs/"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            delete pkg.dependencies;
+            delete pkg.devDependencies;
+            delete pkg.scripts;
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/docmonocle-package/package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+          npm pack "$RUNNER_TEMP/docmonocle-package" --ignore-scripts --pack-destination artifacts
+          (cd artifacts && sha256sum *.tgz > SHA256SUMS)
+      - name: Verify offline installation and Vite production build
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find "$GITHUB_WORKSPACE/artifacts" -name '*.tgz' -print -quit)"
+          mkdir -p "$RUNNER_TEMP/vite-smoke"
+          cd "$RUNNER_TEMP/vite-smoke"
+          npm init -y
+          npm install --save-exact react@19.1.1 react-dom@19.1.1 vite@6.3.6
+          npm install --offline --ignore-scripts "$PACKAGE"
+          cat > index.html <<'EOF'
+          <div id="root"></div><script type="module" src="/main.jsx"></script>
+          EOF
+          cat > main.jsx <<'EOF'
+          import React from "react";
+          import { createRoot } from "react-dom/client";
+          import { DocMonocle } from "@docmonocle/react";
+          createRoot(document.getElementById("root")).render(<DocMonocle height={600} />);
+          EOF
+          ./node_modules/.bin/vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docmonocle-offline-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
