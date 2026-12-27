@@ -32,3 +32,7 @@ Playwright covers switching XLSX → CSV → XLSB → MD → XLSX under a projec
 - Parser tests cover the default and third-record headers, quoted multiline preambles, CRLF, delimiter detection, positive integer validation, truncation and filters that leave the preamble untouched.
 - Chromium checks exercise the CSV filter menu inside Shadow DOM and retain selections across CSS changes. Local CSV/TSV starts with headers off. The local file test switches the header to row 3 and verifies the resulting data and preamble.
 - Markdown tests check external CSS isolation, class and style replacement, a stable article and scroll position, heading navigation without changing the page hash, duplicate Unicode headings, five alert types, code language classes, and inert document HTML and images.
+
+## Markdown extensions
+
+Run `node --test tests/markdown.test.mjs` for worker-side footnote references, escaped and literal markers, bounded lexical highlighting, unsupported language fallback and safe HTML tokenization.
