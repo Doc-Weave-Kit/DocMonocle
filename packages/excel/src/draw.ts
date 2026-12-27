@@ -1,3 +1,4 @@
+import type { chartLayer } from "../../charts/src/render.js";
 import { svg, wrapLines, type Axis } from "../../rendering/src/index.js";
 import { contains, fontCSS, type Choices } from "./layout.js";
 import {
@@ -9,6 +10,7 @@ import {
   type Edge,
 } from "./model.js";
 export interface Scene {
+  charts: ReturnType<typeof chartLayer>;
   sheet: Sheet;
   styles: Style[];
   x: Axis;
@@ -375,6 +377,26 @@ export function pane(
           "stroke-width": 2,
           "pointer-events": "none",
         }),
+      );
+  }
+
+  for (const p of sheet.charts) {
+    const px = x.start(p.c) + p.x * z,
+      py = y.start(p.r) + p.y * z;
+    const box = {
+      x: px,
+      y: py,
+      width: p.width * z + (p.endC ? x.start(p.endC) - px : 0),
+      height: p.height * z + (p.endR ? y.start(p.endR) - py : 0),
+    };
+    if (intersects(bounds, box))
+      s.charts.draw(
+        root,
+        p.preview,
+        box,
+        z,
+        (left >= x.start(sheet.freezeX + 1) ? 1 : 0) +
+          (top >= y.start(sheet.freezeY + 1) ? 2 : 0),
       );
   }
 }

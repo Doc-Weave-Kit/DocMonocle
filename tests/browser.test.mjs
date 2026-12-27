@@ -71,7 +71,7 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     "ready",
     "mounted",
   ]);
-  assert.equal(await p.getByRole("tab").count(), 2);
+  assert.equal(await p.getByRole("tab").count(), 6);
   assert.equal(await p.locator("canvas").count(), 0);
   assert.equal(await p.locator('[data-col="8"]').count(), 0);
   assert.ok((await grid.textContent()).includes("$336.00"));
@@ -148,6 +148,52 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   await p.locator('[data-row="18000"]').waitFor();
   assert.equal(await p.locator('[data-row="18001"]').count(), 0);
   assert.ok((await grid.locator("text").count()) < 500);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.getByRole("tab", { name: "Charts", exact: true }).click();
+  assert.equal(await grid.locator("[data-chart]").count(), 4);
+  assert.equal(await grid.locator("[data-issue]").count(), 0);
+  assert.equal(
+    await grid.locator('[data-kind="column"] rect[data-value]').count(),
+    24,
+  );
+  await p.getByRole("tab", { name: "PivotChart" }).click();
+  assert.equal(
+    await grid.locator('[data-pivot="true"] rect[data-value]').count(),
+    7,
+  );
+  await p.getByRole("tab", { name: "Trends" }).click();
+  assert.equal(await grid.locator('[data-kind="scatter"] circle').count(), 6);
+  const mutated = unzipSync(await readFile("playground/sample.xlsx"));
+  const a = "xl/charts/chart1.xml",
+    b = "xl/charts/chart2.xml";
+  mutated[a] = strToU8(
+    strFromU8(mutated[a]).replaceAll("barChart", "radarChart"),
+  );
+  mutated[b] = strToU8(
+    strFromU8(mutated[b]).replace('ptCount val="6"', 'ptCount val="10001"'),
+  );
+  await p.route("**/warnings.xlsx", (r) =>
+    r.fulfill({ body: Buffer.from(zipSync(mutated)) }),
+  );
+  await p.evaluate(() =>
+    draw("/warnings.xlsx", false, { initialSheet: "Charts" }),
+  );
+  await grid.locator('[data-issue="large"]').waitFor();
+  assert.match(
+    await grid.locator('[data-issue="large"]').getAttribute("aria-label"),
+    /too much data/,
+  );
+  assert.match(
+    await grid.locator('[data-issue="unsupported"]').getAttribute("aria-label"),
+    /Download the workbook/,
+  );
+  assert.equal(await grid.locator("[data-issue] [data-kind]").count(), 0);
+  await p.evaluate(() =>
+    draw(Uint8Array.of(208, 207, 17, 224, 161, 177, 26, 225)),
+  );
+  await p.getByRole("alert").waitFor();
+  assert.match(await p.getByRole("alert").innerText(), /Encrypted/);
+  assert.equal(await grid.count(), 0);
   await p.evaluate(() => draw(null, true));
   await status.locator("i").waitFor();
   await p.evaluate(() => dispose());

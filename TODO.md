@@ -2,6 +2,8 @@
 
 ## Excel fidelity
 
+- [ ] Compare chart geometry and labels against desktop Excel reference images. Extend date axes, multi-level category labels, custom themes and trendlines.
+
 - [ ] Capture reference Excel screenshots on matched fonts, scaling and OS. Compare dimensions, text clipping, wrapping, merged borders and frozen panes.
 - [ ] Improve automatic heights, rich text wrapping, rotated text, pattern fills, table themes and conditional formats.
 - [ ] Extend saved filters to date groups, custom conditions and top values. Validate mixed hidden and filtered rows across Excel producers.

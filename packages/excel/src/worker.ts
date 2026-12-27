@@ -25,6 +25,7 @@ self.onmessage = ({ data }) => {
     book.sheets.forEach((sheet, i) => {
       if (!hasLargeFilter(sheet)) return;
       sheet.pictures = [];
+      sheet.charts = [];
       sheet.merges = [];
       sheet.heights.clear();
       sheet.widths.clear();

@@ -1,20 +1,30 @@
+import { checkInput } from "./input.js";
 import { Unzip, UnzipInflate } from "fflate";
 import { SaxesParser } from "saxes";
 export type Parts = Map<string, Uint8Array>;
 export function unpack(input: ArrayBuffer) {
+  checkInput(input);
   const parts: Parts = new Map();
   let size = 0,
     count = 0;
   const zip = new Unzip((file) => {
     if (++count > 12000) throw Error("Too many package entries");
     if (!/\.(xml|rels|png|jpe?g)$/i.test(file.name)) return;
+    if (/\/pivotCache\/pivotCacheRecords[0-9]*\.xml$/i.test(file.name)) return;
+    const isChart = /\/charts\/chart[^/]*\.xml$/i.test(file.name);
     const chunks: Uint8Array[] = [];
     let length = 0;
     file.ondata = (error, chunk, last) => {
       if (error) throw error;
+      length += chunk.length;
+      if (isChart && length > 4 * 1024 * 1024) {
+        chunks.length = 0;
+        if (last) parts.set(file.name, new Uint8Array(0));
+        return;
+      }
       if ((size += chunk.length) > 256 * 1024 * 1024)
         throw Error("Expanded workbook exceeds 256 MiB");
-      length += chunk.length;
+
       chunks.push(chunk);
       if (last) {
         const bytes = new Uint8Array(length);

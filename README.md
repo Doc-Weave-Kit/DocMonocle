@@ -21,7 +21,7 @@ Open [the playground](http://127.0.0.1:4173). The file picker belongs to the dem
 
 ## Use in React
 
-Run `npm pack` in this repository and install the resulting `docmonocle-react-0.1.0.tgz` in your application. The package is ESM and expects React 18 or later. No separate stylesheet is needed.
+Run `npm pack` in this repository and install the resulting `docmonocle-react-0.2.0.tgz` in your application. The package is ESM and expects React 18 or later. No separate stylesheet is needed.
 
 ```tsx
 import { DocMonocle, type Source } from "@docmonocle/react"
@@ -91,11 +91,19 @@ viewer.destroy()
 
 The core needs an empty, sized container. By default the bundle creates a Blob worker. For restrictive CSPs, serve the packaged `dist/worker.js` on your origin and pass `workerUrl="/worker.js"`. Embedded pictures use blob URLs.
 
+## Chart preview
+
+Try **Charts**, **Trends** and **PivotChart** in the live demo. The nine SVG charts include 2D clustered, stacked and 100% stacked columns and bars, line, area, pie, doughnut, XY scatter and a column/line combination with two value axes. The same renderer supports saved PivotChart series. A dedicated chart sheet uses the preview area.
+
+DocMonocle prefers the workbook’s saved chart cache. If absent, it can read simple horizontal or vertical A1 ranges on loaded sheets using raw cell values. It never recomputes a pivot cache, fetches external sources or rewrites charts in response to temporary worksheet filters. Pivot field controls and slicers are not interactive. Excel’s automatic layout, theme variants, typography, multi-level labels and marker shapes can differ.
+
+Unsupported types, unsupported layouts (including trendlines and logarithmic axes), unavailable data and oversized charts show an English notice at the original location. Download and open the workbook in Excel to inspect these charts. The default limits are 10,000 data points, 64 series and 4 MiB of chart XML per chart, with a shared 100,000-point budget per workbook. No downsampling is used. Encrypted workbooks are rejected before worksheet parsing. Ordinary sheet editing protection does not prevent preview.
+
 ## Scope and limits
 
 - Visible worksheets, hidden rows and columns, frozen panes, merged cells, solid fills, common borders, fonts, rich text, alignment, explicit dimensions, wrapping, common numeric and date formats, external HTTP(S)/mailto links and basic embedded PNG/JPEG anchors are supported. Text layout, rotation, tint, conflicting borders and merged content are approximate. No Excel pixel-parity claim.
 - Value filters use formatted text. Advanced saved conditions are read-only. Saved hidden flags cannot always distinguish manually hidden rows from filtered ones. A preview label indicates when filtering and copying cover only loaded rows. Hidden content is not an access control.
-- Formulas use saved values. No recalculation, including after filtering. No editing, charts, conditional formatting engine, macros, encrypted files, XLS or XLSB. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
+- Formulas use saved values. No recalculation, including after filtering. No editing, conditional formatting engine, macros, encrypted files, XLS or XLSB. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
 - Limits include 64 MiB input, 256 MiB expanded selected parts, 500,000 retained row records, 1,000,000 cells across visible sheets and 1,000,000 cells per copy. XML complexity limits also apply. The worker scans XML beyond the preview cap to find metadata. Virtualization limits DOM size, not total memory usage.
 
 ## Tests

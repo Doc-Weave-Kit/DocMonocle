@@ -15,6 +15,12 @@ The core owns transport, progress phases and plugin selection. It accepts a type
 3. Axis offsets map row and column indices to pixels. Zero-width entries collapse hidden runs. Binary search maps scroll offsets back to sheet coordinates. Native scroll extents are capped at eight million CSS pixels per axis and mapped to logical positions.
 4. The SVG renderer clips the four frozen and scrolling regions independently. It batches default grid lines, measures fonts with an offscreen SVG text node and draws occupied cells and overlays in the visible region. The HTML layer provides filter menus, virtualized value lists, native scroll and tabs. Viewport DOM is rebuilt on animation frames.
 
+## Chart snapshots
+
+The worker resolves drawing anchors and chart relationships after all visible worksheets have been read. A worker-local weak map retains original numbers during parsing for workbooks with charts. It is not transferred to the browser. Charts with missing caches may use loaded A1 ranges, including references to later sheets. Saved PivotCharts use their series and category caches, without inflating pivotCacheRecords or executing queries.
+
+The charts module separates series extraction, stack and scale calculations, and SVG layout. It renders visible drawings only, reusing SVG nodes per frozen pane until the chart leaves the viewport. A rendering failure replaces the entire affected chart with a notice. Encrypted container detection runs before ZIP inflation.
+
 ## Extension points
 
 | Planned plugin | Layout model | Reuse |

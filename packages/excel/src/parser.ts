@@ -1,3 +1,5 @@
+import { drawings } from "./drawings.js";
+import { themeColors } from "../../charts/src/parser.js";
 import { format } from "ssf";
 import {
   xml,
@@ -5,7 +7,6 @@ import {
   unpack,
   yes,
   clamp,
-  type Parts,
   type Xml,
 } from "../../ooxml/src/index.js";
 import { parseStyles } from "./styles.js";
@@ -36,31 +37,6 @@ function filter(node: Xml, sheet: Sheet) {
   }
   sheet.filters.push({ ...area, criteria, unsupported, disabled });
 }
-function images(parts: Parts, path: string, sheet: Sheet) {
-  const links = relationships(parts, path);
-  for (const anchor of xml(parts.get(path)).children) {
-    const from = anchor.one("from"),
-      to = anchor.one("to"),
-      ext = anchor.one("ext");
-    const link = links.get(anchor.find("blip")?.a["r:embed"] ?? "");
-    if (!link || link.external || !from || (!to && !ext)) continue;
-    const data = parts.get(link.target);
-    if (!data || !/\.(png|jpe?g)$/i.test(link.target)) continue;
-    const val = (n: Xml | undefined, k: string) => Number(n?.one(k)?.text) || 0;
-    sheet.pictures.push({
-      r: val(from, "row") + 1,
-      c: val(from, "col") + 1,
-      x: val(from, "colOff") / 9525,
-      y: val(from, "rowOff") / 9525,
-      endR: to ? val(to, "row") + 1 : undefined,
-      endC: to ? val(to, "col") + 1 : undefined,
-      width: (to ? val(to, "colOff") : Number(ext?.a.cx)) / 9525,
-      height: (to ? val(to, "rowOff") : Number(ext?.a.cy)) / 9525,
-      data,
-      mime: /png$/i.test(link.target) ? "image/png" : "image/jpeg",
-    });
-  }
-}
 export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   const parts = unpack(data);
   const path =
@@ -78,9 +54,10 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   }
   const stylesXml = part("styles"),
     theme = part("theme");
+  const themeXml = theme ? xml(theme) : undefined;
   const { styles, string } = parseStyles(
     stylesXml ? xml(stylesXml) : undefined,
-    theme ? xml(theme) : undefined,
+    themeXml,
   );
   const strings: ReturnType<typeof string>[] = [];
   const sst = part("sharedStrings");
@@ -92,6 +69,13 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       return true;
     });
   const sheets: Sheet[] = [];
+  const targets = new Map<Sheet, string[]>(),
+    limitsBySheet = new Map<Sheet, number>();
+  const raw = new WeakMap<Cell, number>();
+  const needsNumbers = [...parts.keys()].some((k) =>
+    /\/charts\/[^/]+\.xml$/i.test(k),
+  );
+
   let active = 0,
     cells = 0,
     rows = 0;
@@ -101,7 +85,12 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   ).entries()) {
     if (["hidden", "veryHidden"].includes(item.a.state)) continue;
     const link = rels.get(item.a["r:id"]);
-    if (!link || link.kind !== "worksheet" || link.external) continue;
+    if (
+      !link ||
+      !["worksheet", "chartsheet"].includes(link.kind) ||
+      link.external
+    )
+      continue;
     if (index === Number(cfg?.activeTab)) active = sheets.length;
     const bytes = parts.get(link.target),
       links = relationships(parts, link.target);
@@ -130,6 +119,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       grid: true,
       truncated: false,
       pictures: [],
+      charts: [],
+      chartSheet: link.kind === "chartsheet",
     };
     const colStyles = new Map<number, number>();
     let rowNumber = 0,
@@ -189,6 +180,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
         } else if (type === "e") result.center = true;
         else if ((!type || type === "n") && v !== "" && Number.isFinite(+v)) {
           result.numeric = true;
+          if (needsNumbers) raw.set(result, +v);
           const code = styles[style]?.format ?? 0;
           try {
             result.text = format(code, +v, { date1904 });
@@ -246,10 +238,24 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
         const auto = xml(parts.get(rel.target)).one("autoFilter");
         if (auto) filter(auto, sheet);
       }
-      if (rel.kind === "drawing") images(parts, rel.target, sheet);
+      if (rel.kind === "drawing") {
+        if (!targets.has(sheet)) targets.set(sheet, []);
+        targets.get(sheet)!.push(rel.target);
+      }
     }
+    limitsBySheet.set(sheet, limit);
     sheets.push(sheet);
   }
   if (!sheets.length) throw Error("No visible worksheet found");
+  drawings(
+    parts,
+    targets,
+    sheets,
+    raw,
+    styles,
+    limitsBySheet,
+    themeColors(themeXml),
+    date1904,
+  );
   return { sheets, styles, active };
 }

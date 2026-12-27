@@ -1,3 +1,5 @@
+import type { Preview } from "../../charts/src/model.js";
+import type { Anchor } from "./drawings.js";
 export interface Font {
   name?: string;
   size?: number;
@@ -59,18 +61,9 @@ export interface Sheet {
   freezeY: number;
   grid: boolean;
   truncated: boolean;
-  pictures: {
-    r: number;
-    c: number;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    endR?: number;
-    endC?: number;
-    data: Uint8Array;
-    mime: string;
-  }[];
+  charts: (Anchor & { preview: Preview })[];
+  chartSheet: boolean;
+  pictures: (Anchor & { data: Uint8Array; mime: string })[];
 }
 export interface Book {
   styles: Style[];

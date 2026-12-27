@@ -5,24 +5,25 @@ import { readFile } from "node:fs/promises";
 import { zipSync, unzipSync, strFromU8, strToU8 } from "fflate";
 const result = await build({
   stdin: {
-    contents: `export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'`,
+    contents: `export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'; export * from './packages/charts/src/scale'`,
     resolveDir: process.cwd(),
   },
   bundle: true,
   write: false,
   format: "esm",
 });
-const { parse, Axis, initial, hiddenMask, colWidth } = await import(
-  "data:text/javascript;base64," +
-    Buffer.from(result.outputFiles[0].contents).toString("base64")
-);
+const { parse, Axis, initial, hiddenMask, colWidth, stack, scale } =
+  await import(
+    "data:text/javascript;base64," +
+      Buffer.from(result.outputFiles[0].contents).toString("base64")
+  );
 const file = Uint8Array.from(await readFile("playground/sample.xlsx")).buffer;
 const sample = parse(file);
 const [sheet, summary] = sample.sheets;
 test("XlsxWriter: visible sheets, shared strings, merges, frozen panes and formatting", () => {
   assert.deepEqual(
     sample.sheets.map((s) => s.name),
-    ["Orders", "Summary"],
+    ["Orders", "Summary", "Charts", "Trends", "PivotChart", "Chart data"],
   );
   assert.equal(sheet.rows.get(1).get(1).text, "Wholesale orders");
   assert.equal(sheet.rows.get(4).get(4).text, "01 Dec 2026");
@@ -79,3 +80,89 @@ test("no cached value never silently becomes zero", () => {
 });
 test("rejects invalid packages", () =>
   assert.throws(() => parse(new ArrayBuffer(4))));
+
+function changeChart(i, replace, options = {}) {
+  const parts = unzipSync(new Uint8Array(file)),
+    key = "xl/charts/chart" + i + ".xml";
+  parts[key] = strToU8(replace(strFromU8(parts[key])));
+  return parse(zipSync(parts).buffer, options);
+}
+test("chart groups, axes, cache values and pivot snapshots", () => {
+  const charts = sample.sheets.flatMap((s) => s.charts.map((c) => c.preview));
+  assert.equal(charts.length, 9);
+  assert.deepEqual(
+    charts.map((c) => c.groups.map((g) => g.kind).join("+")),
+    [
+      "column",
+      "column+line",
+      "doughnut",
+      "area",
+      "pie",
+      "bar",
+      "line",
+      "scatter",
+      "bar",
+    ],
+  );
+  assert.notEqual(charts[1].groups[0].yAxis, charts[1].groups[1].yAxis);
+  assert.equal(charts[1].axes.find((a) => a.side === "r").format, "0%");
+  assert.equal(charts[3].groups[0].stack, "stacked");
+  assert.equal(charts[5].groups[0].stack, "percent");
+  assert.equal(charts[7].groups[0].series[0].x[0], 2354);
+  assert.equal(charts[8].pivot, true);
+  assert.equal(
+    charts[8].groups[0].series[0].values.reduce((a, b) => a + b),
+    14112,
+  );
+});
+test("cache-free series use raw values from later sheets or refuse incomplete ranges", () => {
+  const remove = (t) => t.replace(/<c:numCache>.*?<\/c:numCache>/gs, "");
+  const value = (b) => b.sheets[2].charts[1].preview;
+  const original = value(sample).groups[1].series[0].values;
+  const actual = value(changeChart(2, remove)).groups[1].series[0].values;
+  assert.ok(actual.every((x, i) => Math.abs(x - original[i]) < 1e-10));
+  assert.equal(value(changeChart(2, remove, { maxRows: 3 })).issue, "large");
+  assert.equal(value(parse(file, { maxRows: 3 })).groups.length, 2);
+  assert.equal(
+    value(changeChart(2, (t) => remove(t).replaceAll("Chart data", "Missing")))
+      .issue,
+    "missing",
+  );
+});
+test("unsupported, oversized and malformed charts stay isolated", () => {
+  for (const [change, reason] of [
+    [(t) => t.replaceAll("barChart", "radarChart"), "unsupported"],
+    [(t) => t.replace('ptCount val="6"', 'ptCount val="10001"'), "large"],
+    [() => "<bad", "missing"],
+  ]) {
+    const [a, b] = changeChart(1, change).sheets[2].charts;
+    assert.equal(a.preview.issue, reason);
+    assert.equal(b.preview.groups.length, 2);
+  }
+});
+test("positive and negative stacks have independent bases and scale", () => {
+  const group = {
+    stack: "stacked",
+    series: [{ values: [5, -3, null] }, { values: [3, -7, 4] }],
+  };
+  const rows = stack(group, "gap");
+  assert.deepEqual(
+    rows[1].map((s) => s.to),
+    [8, -10, 4],
+  );
+  assert.equal(rows[0][2], null);
+  assert.equal(stack({ ...group, stack: "percent" }, "gap")[1][0].to, 1);
+  assert.equal(
+    scale([-10, 10], { reverse: true, min: -10, max: 10 }).map(-10),
+    1,
+  );
+});
+test("rejects Office encrypted containers and encrypted ZIP entries before parsing", () => {
+  assert.throws(
+    () => parse(Uint8Array.of(208, 207, 17, 224, 161, 177, 26, 225).buffer),
+    /Encrypted/,
+  );
+  const bytes = new Uint8Array(file.slice(0));
+  bytes[6] |= 1;
+  assert.throws(() => parse(bytes.buffer), /Encrypted/);
+});

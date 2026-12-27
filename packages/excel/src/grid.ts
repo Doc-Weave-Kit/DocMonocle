@@ -1,3 +1,4 @@
+import { chartLayer } from "../../charts/src/render.js";
 import { svg, measureText } from "../../rendering/src/index.js";
 import {
   address,
@@ -71,6 +72,7 @@ export function grid(
     "margin-left:auto;align-self:center;padding:0 10px;color:#835507;white-space:nowrap;font-size:12px";
   tabs.append(notice);
   const measure = measureText(frame);
+  const charts = chartLayer(measure);
   const digit =
     Math.max(
       0,
@@ -134,6 +136,17 @@ export function grid(
     scene.selection =
       opt.enableSelection === false ? undefined : state.selection;
     const target = svg("svg", { width: W, height: H });
+    charts.begin();
+    if (sheet.chartSheet) {
+      const p = sheet.charts[0]?.preview ?? {
+        issue: "missing" as const,
+        pivot: false,
+      };
+      charts.draw(target, p, { x: 0, y: 0, width: W, height: H }, 1, 0);
+      charts.end();
+      root.replaceChildren(target);
+      return;
+    }
     const columns = [
         [L, 0, fx],
         [L + fx, left + fx, W - L - fx],
@@ -176,6 +189,7 @@ export function grid(
       target.append(
         svg("path", { d: "M0 " + (T + fy) + "H" + W, stroke: "#85898d" }),
       );
+    charts.end();
     root.replaceChildren(target);
   }
   function schedule() {
@@ -202,6 +216,7 @@ export function grid(
       Math.max(0, scroll.clientHeight - T - 24),
     );
     scene = {
+      charts,
       sheet,
       x,
       y,
@@ -213,8 +228,12 @@ export function grid(
       grid:
         typeof opt.showGridlines === "boolean" ? opt.showGridlines : sheet.grid,
     };
-    space.style.width = "max(100%, " + Math.min(8000000, x.total + L) + "px)";
-    space.style.height = "max(100%, " + Math.min(8000000, y.total + T) + "px)";
+    space.style.width = sheet.chartSheet
+      ? "100%"
+      : "max(100%, " + Math.min(8000000, x.total + L) + "px)";
+    space.style.height = sheet.chartSheet
+      ? "100%"
+      : "max(100%, " + Math.min(8000000, y.total + T) + "px)";
     render();
   }
   function selectSheet(id: string | number, notify = true) {
@@ -320,6 +339,7 @@ export function grid(
     (e) => {
       if (e.button !== 0) return;
       const target = e.target as Element;
+      if (sheet.chartSheet || target.closest("[data-chart]")) return;
       const filter = target.closest<SVGElement>("[data-filter]"),
         col = target.closest<SVGElement>("[data-col]"),
         row = target.closest<SVGElement>("[data-row]");
