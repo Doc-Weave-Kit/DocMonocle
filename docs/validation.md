@@ -9,9 +9,19 @@
 
 ## Large workbook probe
 
-One local Node 24 run per format, using tests/SheetWeaveFixture.java with 50,000 records on each of three sheets. The timer covered openWorkbook in full mode and the first read. Only the active sheet was materialized. Process peak RSS includes Node. These are exploratory measurements before final filter cleanup, excluding browser transfer and painting.
+One local Node 24 run per format, using tests/SheetWeaveFixture.java with 50,000 records on each of three sheets. The timer covered openWorkbook in full mode and the first read. Only the active sheet was materialized. Process peak RSS includes Node. These are exploratory measurements excluding browser transfer and painting.
 
 | Format | Bytes | First sheet | Peak RSS |
 | --- | ---: | ---: | ---: |
-| XLSB | 942,963 | 2.38 s | 151 MiB |
-| XLSX | 2,603,913 | 8.77 s | 188 MiB |
+| XLSB | 942,963 | 3.38 s | 158 MiB |
+| XLSX | 2,603,913 | 3.32 s | 204 MiB |
+
+## Storage and viewport
+
+Run `node --expose-gc tests/storage-benchmark.mjs` to compare the outer index of 100,000 populated rows, excluding rows and cell payloads. On Node 24 two runs used 3.67–3.68 MB for a sparse Map and 1.02 MB for arrays in 1,024-row pages. Two million sequential lookups took 208–228 ms and 71–99 ms respectively. This measures a dense synthetic index only. It does not test page eviction or account for sparse allocation, transfer and reconstruction, arbitrary selections or the filter index. Keep the existing transferable Map until a whole-workbook benchmark justifies switching.
+
+The browser reuses stationary panes on chart-free sheets. A Chromium test checks node identity during vertical scroll. Moving panes still repaint. Chart sheets retain the existing chart cache. The active cell mirror reports coordinates, header and contents, tested through DOM accessibility attributes. No dedicated screen reader was available.
+
+## Browser checks
+
+Playwright covers switching XLSX → CSV → XLSB → MD → XLSX under a project subpath, loading local Markdown and TSV without uploads, and the original workbook interactions. The Markdown example summarizes the 120 orders in sample.xlsx. The browser checks also cover a patterned cell with a 90-degree label, sheet-local state and suppressed HTML and image requests. The capture script ran on merge1, panes, wrap and chart_column. No desktop Excel instance was available for a side-by-side visual comparison.

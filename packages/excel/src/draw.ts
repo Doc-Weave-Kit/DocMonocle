@@ -183,12 +183,42 @@ function drawText(
     });
     layer.append(container);
   }
-  const group = degrees
-    ? svg("g", {
-        transform:
-          "rotate(" + degrees + " " + x + " " + (b.y + b.height / 2) + ")",
-      })
-    : container;
+  let group = container;
+  if (degrees) {
+    const span = rich
+      ? rich.reduce((n, l) => Math.max(n, l.width), 0)
+      : lines.reduce((n, l) => Math.max(n, measure(l)), 0);
+    const center = x + (mid ? 0 : right ? -span / 2 : span / 2);
+    const radians = (degrees * Math.PI) / 180;
+    const rotatedWidth =
+      Math.abs(span * Math.cos(radians)) +
+      Math.abs(blockHeight * Math.sin(radians));
+    const rotatedHeight =
+      Math.abs(span * Math.sin(radians)) +
+      Math.abs(blockHeight * Math.cos(radians));
+    const fit = Math.min(
+      1,
+      b.width / Math.max(1, rotatedWidth),
+      b.height / Math.max(1, rotatedHeight),
+    );
+    const dx =
+      b.x +
+      (mid
+        ? b.width / 2
+        : right
+          ? b.width - (rotatedWidth * fit) / 2
+          : (rotatedWidth * fit) / 2);
+    const dy =
+      b.y +
+      (style.vertical === "top"
+        ? (rotatedHeight * fit) / 2
+        : style.vertical === "center"
+          ? b.height / 2
+          : b.height - (rotatedHeight * fit) / 2);
+    group = svg("g", {
+      transform: `translate(${dx} ${dy}) scale(${fit}) rotate(${degrees}) translate(${-center} ${-top - blockHeight / 2})`,
+    });
+  }
   if (group !== container) container.append(group);
   const decoration = (u?: boolean, t?: boolean) =>
     [u ? "underline" : "", t ? "line-through" : ""].join(" ").trim() ||
@@ -283,6 +313,59 @@ function border(layer: SVGGElement, line: number[], edge: Edge, z: number) {
     );
   }
 }
+let patternId = 0;
+function patternFill(
+  host: SVGElement,
+  pattern: NonNullable<Style["pattern"]>,
+  bg: string,
+  z: number,
+) {
+  const { type, ink } = pattern;
+  const id = "dm-fill-" + ++patternId;
+  const tile = svg("pattern", {
+    id,
+    patternUnits: "userSpaceOnUse",
+    width: 8 * z,
+    height: 8 * z,
+    viewBox: "0 0 8 8",
+  });
+  tile.append(svg("rect", { width: 8, height: 8, fill: bg }));
+  const dots: Record<string, number> = {
+    gray0625: 4,
+    gray125: 8,
+    lightGray: 16,
+    mediumGray: 32,
+    darkGray: 48,
+  };
+  const density = dots[type];
+  if (density) {
+    const order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    for (let i = 0; i < 16; i++)
+      if (order[i] < density / 4)
+        tile.append(
+          svg("rect", { x: i % 4, y: i >> 2, width: 1, height: 1, fill: ink }),
+        );
+    tile.setAttribute("viewBox", "0 0 4 4");
+    tile.setAttribute("width", String(4 * z));
+    tile.setAttribute("height", String(4 * z));
+  } else {
+    const paths = [
+      /Horizontal|Grid/.test(type) ? "M0 4H8" : "",
+      /Vertical|Grid/.test(type) ? "M4 0V8" : "",
+      /Down|Trellis/.test(type) ? "M-1 -1L9 9M-1 7L1 9M7 -1L9 1" : "",
+      /Up|Trellis/.test(type) ? "M-1 9L9 -1M-1 1L1 -1M7 9L9 7" : "",
+    ];
+    tile.append(
+      svg("path", {
+        d: paths.join(" "),
+        stroke: ink,
+        "stroke-width": type.startsWith("dark") ? 2 : 1,
+      }),
+    );
+  }
+  host.append(tile);
+  return "url(#" + id + ")";
+}
 export function pane(
   s: Scene,
   host: SVGSVGElement,
@@ -330,6 +413,7 @@ export function pane(
   s.measure.batch(visibleText());
   const merged = sheet.merges.filter((m) => intersects(bounds, box(s, m)));
   const pending = new Map<string, { line: number[]; edge: Edge }>();
+  const tiles = new Map<NonNullable<Style["pattern"]>, string>();
   function paint(r: number, c: number, m?: Range) {
     const cell = sheet.rows.get(r)?.get(c);
     let style = styles[cell?.style ?? 0] ?? styles[0];
@@ -359,11 +443,17 @@ export function pane(
           )
         : -1;
     if (!cell && !m && fi < 0 && style === original) return;
+    let fill = style.bg ?? "#fff";
+    if (style.pattern && !effect?.bg) {
+      const p = style.pattern;
+      if (!tiles.has(p)) tiles.set(p, patternFill(bg, p, fill, z));
+      fill = tiles.get(p)!;
+    }
     if (m || style.bg)
       bg.append(
         svg("rect", {
           ...b,
-          fill: style.bg || "#fff",
+          fill,
           stroke: style.bg || (s.grid ? "#d9dce0" : "none"),
         }),
       );

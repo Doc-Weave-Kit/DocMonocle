@@ -7,6 +7,7 @@ export function server(base = "/") {
     const file = {
       "/": "index.html",
       "/app.js": "app.js",
+      "/sample.md": "sample.md",
       "/sample.csv": "sample.csv",
       "/sample.xlsb": "sample.xlsb",
       "/sample.xlsx": "sample.xlsx",

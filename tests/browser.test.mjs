@@ -93,6 +93,20 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     await grid.locator('[data-filter="0"][data-column="1"]').count(),
     1,
   );
+  await grid.evaluate((el) => {
+    window.frozen = el.querySelector('[data-filter="0"][data-column="1"]');
+    el.scrollTop = 130;
+  });
+  await p.waitForFunction(() => !document.querySelector('[data-row="4"]'));
+  assert.equal(
+    await p.evaluate(
+      () =>
+        frozen === document.querySelector('[data-filter="0"][data-column="1"]'),
+    ),
+    true,
+  );
+  await grid.evaluate((el) => (el.scrollTop = 0));
+  await p.locator('[data-row="4"]').first().waitFor();
   await p.locator('[data-filter="0"][data-column="3"]').click();
   await p.getByLabel("(Select All)").uncheck();
   await p.getByLabel("East", { exact: true }).check();
@@ -154,6 +168,13 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
     p.evaluate((cell) => viewer.current.excel.selectRange(cell), cell);
   const position = () => p.evaluate(() => viewer.current.excel.selection);
   await select("C4");
+  const active = grid.getByRole("gridcell");
+  assert.equal(await active.getAttribute("aria-colindex"), "3");
+  assert.equal(
+    await grid.getAttribute("aria-activedescendant"),
+    await active.getAttribute("id"),
+  );
+  assert.match(await active.getAttribute("aria-label"), /C4, Region, East/);
   await p.keyboard.press("Control+End");
   assert.deepEqual(await position(), { r: 6, c: 9, endR: 6, endC: 9 });
   await p.keyboard.press("Control+Home");
@@ -343,6 +364,25 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.equal(await grid.count(), 0);
   await p.evaluate(() => draw(null, true));
   await status.locator("i").waitFor();
+  const styled = unzipSync(await readFile("playground/sample.xlsx"));
+  styled["xl/styles.xml"] = strToU8(
+    '<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="lightGrid"><fgColor rgb="FF008844"/><bgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fillId="0"/><xf fillId="1"><alignment textRotation="90"/></xf></cellXfs></styleSheet>',
+  );
+  styled["xl/worksheets/sheet1.xml"] = strToU8(
+    '<worksheet><sheetData><row r="1"><c r="A1" t="str" s="1"><v>Vertical label</v></c></row><row r="2"><c r="A2" t="str"><v>Standard</v></c></row></sheetData></worksheet>',
+  );
+  await p.route("**/rotation.xlsx", (r) =>
+    r.fulfill({ body: Buffer.from(zipSync(styled)) }),
+  );
+  await p.evaluate(() => draw("/rotation.xlsx"));
+  await grid.getByText("Vertical label").waitFor();
+  assert.equal(await grid.locator("pattern").count(), 1);
+  const rotated = await grid.getByText("Vertical label").boundingBox();
+  assert.ok(rotated.height > rotated.width * 2);
+  assert.ok(
+    rotated.y + rotated.height <=
+      (await grid.getByText("Standard").boundingBox()).y,
+  );
   await p.evaluate(() => dispose());
   assert.equal(await grid.count(), 0);
   assert.deepEqual(errors, []);
@@ -375,6 +415,17 @@ test("Pages demo loads from a project path and opens local files without uploads
   await sample.selectOption({ label: "XLSB" });
   await page.getByRole("tab", { name: "Transactions 2" }).click();
   await page.getByRole("grid").getByText("TX-21", { exact: true }).waitFor();
+  await sample.selectOption({ label: "MD" });
+  await page.getByRole("heading", { name: "December order review" }).waitFor();
+  assert.equal(await page.locator("article tbody tr").count(), 4);
+  assert.equal(
+    await page
+      .locator("article .table")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    true,
+  );
+  assert.equal(await page.getByRole("grid").count(), 0);
+  assert.ok(network.includes("GET /DocMonocle/sample.md"));
   await sample.selectOption({ label: "XLSX" });
   await page.getByRole("tab", { name: "Orders", selected: true }).waitFor();
   assert.ok(network.includes("GET /DocMonocle/sample.xlsb"));

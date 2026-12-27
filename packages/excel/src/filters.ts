@@ -2,7 +2,8 @@ import { parse_date_code } from "ssf";
 import { yes, type Xml } from "../../ooxml/src/index.js";
 import { range, type Cell, type Sheet } from "./model.js";
 
-type Test = (cell?: Cell) => boolean;
+type Value = Pick<Cell, "numeric" | "text"> & { raw?: number };
+type Test = (cell?: Value) => boolean;
 const fields = ["year", "month", "day", "hour", "minute", "second"];
 const comparisons: Record<string, (n: number) => boolean> = {
   equal: (n) => n === 0,
@@ -69,7 +70,7 @@ function customRule(n: Xml): Test | undefined {
 }
 function advanced(
   col: Xml,
-  cells: (Cell | undefined)[],
+  cells: (Value | undefined)[],
   date1904: boolean,
   truncated: boolean,
 ): Test | undefined {
@@ -91,7 +92,12 @@ function advanced(
       );
     }
     return (cell) => {
-      if (keys.has(cell?.text ?? "")) return true;
+      if (
+        keys.has(cell?.text ?? "") ||
+        (cell?.numeric && keys.has(String(cell.raw)))
+      )
+        return true;
+      if (!groups.size) return false;
       if (!cell?.numeric) return false;
       const d = parse_date_code(Number(cell.raw), { date1904 });
       if (!d) return false;
@@ -134,7 +140,12 @@ function advanced(
 }
 
 // Store membership by row. Distinct numbers may share a rounded display string.
-export function filter(node: Xml, sheet: Sheet, date1904: boolean) {
+export function filter(
+  node: Xml,
+  sheet: Sheet,
+  date1904: boolean,
+  raw: WeakMap<Cell, number>,
+) {
   if (!node.a.ref) return;
   const area = range(node.a.ref),
     criteria = new Map<number, string[]>(),
@@ -152,9 +163,16 @@ export function filter(node: Xml, sheet: Sheet, date1904: boolean) {
       unsupported = true;
       break;
     }
-    const cells = Array.from({ length: count }, (_, i) =>
-      sheet.rows.get(area.r + 1 + i)?.get(c),
-    );
+    const cells = Array.from({ length: count }, (_, i) => {
+      const cell = sheet.rows.get(area.r + 1 + i)?.get(c);
+      return cell?.numeric
+        ? {
+            text: cell.text,
+            numeric: true,
+            raw: raw.get(cell) ?? Number(cell.text),
+          }
+        : cell;
+    });
     const test = advanced(
       col,
       cells,

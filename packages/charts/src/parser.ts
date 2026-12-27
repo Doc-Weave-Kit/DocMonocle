@@ -19,7 +19,8 @@ const defaults = ["4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47"];
 export function themeColors(theme?: Xml) {
   const scheme = theme?.find("clrScheme");
   return defaults.map((fallback, i) => {
-    const raw = scheme?.one("accent" + (i + 1))?.children[0]?.a.val;
+    const a = scheme?.one("accent" + (i + 1))?.children[0]?.a;
+    const raw = a?.lastClr ?? a?.val;
     return "#" + (raw && /^[\da-f]{6}$/i.test(raw) ? raw : fallback);
   });
 }
@@ -28,7 +29,31 @@ function color(node: Xml | undefined, palette: string[]) {
   const rgb = fill?.one("srgbClr")?.a.val;
   if (rgb && /^[\da-f]{6}$/i.test(rgb)) return "#" + rgb;
   const name = fill?.one("schemeClr")?.a.val;
-  if (name?.match(/^accent[1-6]$/)) return palette[+name.at(-1)! - 1];
+  if (name?.match(/^accent[1-6]$/)) {
+    const base = palette[+name.at(-1)! - 1];
+    const channels = [1, 3, 5].map(
+      (i) => parseInt(base.slice(i, i + 2), 16) / 255,
+    );
+    const l = (Math.min(...channels) + Math.max(...channels)) / 2;
+    let next = l;
+    for (const t of fill!.one("schemeClr")!.children) {
+      if (t.name === "lumMod") next *= +t.a.val / 100000;
+      if (t.name === "lumOff") next += +t.a.val / 100000;
+    }
+    if (l === next) return base;
+    next = clamp(next, 0, 1);
+    const ratio = Math.min(next, 1 - next) / (Math.min(l, 1 - l) || 1);
+    return (
+      "#" +
+      channels
+        .map((c) =>
+          Math.round(255 * clamp(next + (c - l) * ratio, 0, 1))
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")
+    );
+  }
   if (name === "lt1" || name === "bg1") return "#ffffff";
   if (name === "dk1" || name === "tx1") return "#000000";
 }
@@ -123,7 +148,24 @@ export function readChart(
       const scatterStyle = val(node, "scatterStyle") ?? "marker";
       const series: Series[] = node.all("ser").map((ser) => {
         if (++seriesCount > limits.series) fail("large");
-        if (ser.one("trendline") || ser.one("errBars")) fail("layout");
+        const trend = ser.one("trendline");
+        if (ser.one("errBars") || ser.all("trendline").length > 1)
+          fail("layout");
+        if (
+          trend &&
+          (val(trend, "trendlineType") !== "linear" ||
+            !["line", "scatter", "column"].includes(kind) ||
+            stack?.toLowerCase().includes("stacked") ||
+            trend.one("intercept") ||
+            num(trend, "forward") ||
+            num(trend, "backward") ||
+            enabled(trend, "dispEq") ||
+            enabled(trend, "dispRSqr") ||
+            trend.one("trendlineLbl") ||
+            trend.one("name") ||
+            trend.one("spPr")?.one("ln")?.one("noFill"))
+        )
+          fail("layout");
         const dataNode = ser.one(kind === "scatter" ? "yVal" : "val");
         if (!dataNode) fail("missing");
         const data = vector(dataNode, resolve, true);
@@ -155,11 +197,15 @@ export function readChart(
               : undefined;
         if (x?.some((v, i) => v === null && values[i] !== null))
           fail("missing");
+        const date = axes.find((a) => a.id === xAxis)?.date;
+        if (date && (!x || x.includes(null))) fail("missing");
         const cats = indices.map((i) => {
           const v = categories?.values[i];
           return typeof v === "number"
             ? display(
-                axes.find((a) => a.id === xAxis)?.format ?? categories?.format,
+                axes.find((a) => a.id === xAxis)?.format ??
+                  categories?.format ??
+                  (date ? "m/d/yy" : undefined),
                 v,
                 date1904,
               )
@@ -216,6 +262,13 @@ export function readChart(
           name: text(ser, resolve) || "Series " + seriesCount,
           values,
           categories: cats,
+          trend: trend
+            ? linearTrend(
+                values,
+                x,
+                color(trend.one("spPr")?.one("ln"), palette) ?? stroke,
+              )
+            : undefined,
           levels: categories?.levels?.map((level) =>
             indices.map((i) => level[i]),
           ),
@@ -295,11 +348,17 @@ export function readChart(
     if (first === "pie" && groups[0].series.length !== 1) fail("layout");
     if (new Set(groups.map((g) => g.yAxis)).size > 2) fail("layout");
     if (
-      groups.length > 1 &&
+      !["pie", "doughnut", "scatter"].includes(first) &&
       groups.some((g) =>
         g.series.some(
           (s) =>
             s.categories.length !== groups[0].series[0].categories.length ||
+            s.x?.some((x, i) => x !== groups[0].series[0].x?.[i]) ||
+            s.levels?.some((level, j) =>
+              level.some(
+                (text, i) => text !== groups[0].series[0].levels?.[j]?.[i],
+              ),
+            ) ||
             s.categories.some(
               (c, i) => c !== groups[0].series[0].categories[i],
             ),
@@ -336,4 +395,29 @@ export function readChart(
       pivot,
     };
   }
+}
+
+// Fit only the displayed, saved series. Keep original indices for irregular date or XY spacing.
+function linearTrend(values: Series["values"], x: Series["x"], ink: string) {
+  const points = values.flatMap((y, i) =>
+    y == null ? [] : [{ x: x?.[i] ?? i + 1, y, i }],
+  );
+  if (points.length < 2) fail("layout");
+  const mx = points.reduce((a, p) => a + p.x, 0) / points.length;
+  const my = points.reduce((a, p) => a + p.y, 0) / points.length;
+  let variance = 0,
+    covariance = 0;
+  let first = points[0],
+    last = first;
+  for (const p of points) {
+    variance += (p.x - mx) ** 2;
+    covariance += (p.x - mx) * (p.y - my);
+    if (p.x < first.x) first = p;
+    if (p.x > last.x) last = p;
+  }
+  const slope = covariance / variance;
+  const start = my + (first.x - mx) * slope,
+    end = my + (last.x - mx) * slope;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) fail("layout");
+  return { from: first.i, to: last.i, start, end, ink };
 }

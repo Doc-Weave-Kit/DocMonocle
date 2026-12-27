@@ -32,6 +32,7 @@ function App() {
             <option value="./sample.xlsx">XLSX</option>
             <option value="./sample.csv">CSV</option>
             <option value="./sample.xlsb">XLSB</option>
+            <option value="./sample.md">MD</option>
           </select>
         </label>
         <span className="name" title={name}>

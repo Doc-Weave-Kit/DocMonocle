@@ -1,3 +1,4 @@
+import { activeCell } from "./accessibility.js";
 import { navigate, extend, type Cursor } from "./navigation.js";
 import { paginate, breaks, type Pages } from "./pages.js";
 import { visibility } from "./outline.js";
@@ -58,6 +59,7 @@ export function grid(
   space.append(root);
   scroll.append(space);
   frame.append(scroll);
+  const announce = activeCell(scroll);
   tabs.style.cssText =
     "display:flex;height:34px;background:#f3f4f5;align-items:stretch;flex:none;border-top:1px solid #ddd";
   const strip = document.createElement("div");
@@ -165,6 +167,11 @@ export function grid(
     raf = 0,
     scene: Scene;
   let pages: Pages;
+  // On one-axis scroll keep stationary panes. Chart nodes have their own lifecycle.
+  const panes = new Map<
+    number,
+    { key: string; selection?: Range; node: SVGSVGElement }
+  >();
   function setPageBreaks(show: boolean) {
     if (sheet.chartSheet) return;
     state.showBreaks = show;
@@ -201,10 +208,9 @@ export function grid(
         for (const [c, cell] of sheet.rows.get(r) ?? []) {
           const style = book.styles[cell.style];
           if (
-            !style?.wrap ||
+            !style ||
             !scene.x.size(c) ||
             !cell.text ||
-            style.rotation ||
             sheet.merges.some((m) => contains(m, r, c))
           )
             continue;
@@ -213,16 +219,43 @@ export function grid(
             scene.x.size(c) / z - 4 - (style.indent ?? 0) * 10,
           );
           const font = fontCSS(style.font, 1);
-          const pixels = cell.runs
-            ? richLines(cell.runs, style.font, 1, width, measure).reduce(
-                (v, l) => v + l.height,
-                0,
-              )
-            : ((wrapLines(cell.text, width, (s) => measure(s, font)).length *
-                (style.font.size ?? 11) *
-                4) /
-                3) *
-              1.16;
+          const available = Math.max(
+            1,
+            width -
+              (sheet.filters.some((f) => f.r === r && c >= f.c && c <= f.endC)
+                ? 17
+                : 0),
+          );
+          const angle = style.rotation ?? 0;
+          const rich =
+            cell.runs && angle !== 255
+              ? richLines(
+                  cell.runs,
+                  style.font,
+                  1,
+                  style.wrap ? available : Infinity,
+                  measure,
+                )
+              : undefined;
+          const lines = rich
+            ? []
+            : angle === 255
+              ? Array.from(cell.text)
+              : style.wrap
+                ? wrapLines(cell.text, available, (t) => measure(t, font))
+                : cell.text.split(/\r?\n/);
+          let pixels = rich
+            ? rich.reduce((n, l) => n + l.height, 0)
+            : ((lines.length * (style.font.size ?? 11) * 4) / 3) * 1.16;
+          if (angle && angle !== 255) {
+            const radians = ((angle > 90 ? angle - 90 : angle) * Math.PI) / 180;
+            const span = rich
+              ? rich.reduce((n, l) => Math.max(n, l.width), 0)
+              : lines.reduce((n, l) => Math.max(n, measure(l, font)), 0);
+            pixels =
+              Math.abs(pixels * Math.cos(radians)) +
+              Math.abs(span * Math.sin(radians));
+          }
           height = Math.max(
             height,
             Math.min(409, Math.ceil((pixels + 2) * 0.75)),
@@ -260,7 +293,21 @@ export function grid(
       ];
     for (const [x, ox, width] of columns) {
       for (const [y, oy, height] of rows) {
-        pane(scene, target, { x, y, width, height }, ox, oy);
+        if (width < 1 || height < 1) continue;
+        const index = Number(x !== L) + 2 * Number(y !== T);
+        const key = [x, y, width, height, ox, oy].join(",");
+        const old = panes.get(index);
+        if (old && old.key === key && old.selection === scene.selection)
+          target.append(old.node);
+        else {
+          pane(scene, target, { x, y, width, height }, ox, oy);
+          if (!sheet.charts.length && ((x === L && fx) || (y === T && fy)))
+            panes.set(index, {
+              key,
+              selection: scene.selection,
+              node: target.lastElementChild as SVGSVGElement,
+            });
+        }
         if (pages) breaks(target, pages, { x, y, width, height }, ox, oy);
       }
       headers(
@@ -382,6 +429,7 @@ export function grid(
       });
   }
   function layout() {
+    panes.clear();
     const { hidden, mask } = visibility(
       sheet,
       state.collapsed,
@@ -389,6 +437,8 @@ export function grid(
       state.mask,
     );
     const { x, y } = dimensions(sheet, z, digit, hidden, mask);
+    scroll.setAttribute("aria-rowcount", String(y.count));
+    scroll.setAttribute("aria-colcount", String(x.count));
     rowGutter = colGutter = 0;
     if (sheet.showOutline)
       for (const g of sheet.groups) {
@@ -524,6 +574,10 @@ export function grid(
     layout();
     scroll.scrollTo(state.left, state.top);
     render();
+    announce(
+      sheet,
+      state.cursor?.focus ?? { r: scene.y.at(0), c: scene.x.at(0) },
+    );
     if (notify) opt.onSheetChange?.(sheet.name, index);
   }
   function choose(b: Range, cursor?: Cursor) {
@@ -534,15 +588,7 @@ export function grid(
       focus: { r: b.endR, c: b.endC },
     };
     const focus = state.cursor.focus;
-    const merged = sheet.merges.find((m) => contains(m, focus.r, focus.c));
-    const active = merged ?? focus;
-    scroll.setAttribute(
-      "aria-description",
-      label(active.c) +
-        active.r +
-        " " +
-        (sheet.rows.get(active.r)?.get(active.c)?.text ?? ""),
-    );
+    announce(sheet, focus);
     schedule();
     const start = label(b.c) + b.r,
       end = label(b.endC) + b.endR;
@@ -598,6 +644,19 @@ export function grid(
     closeMenu = popup.close;
     return popup;
   }
+  function follow(name: string, area: Range) {
+    selectSheet(name, name !== sheet.name).then((ok) => {
+      if (!ok || sheet.name !== name || signal.aborted) return;
+      if (area.endR > sheet.count && sheet.truncated) {
+        loading.textContent = "This link is outside the loaded rows.";
+        loading.hidden = false;
+        return;
+      }
+      choose(area);
+      reveal(area.r, area.c, true);
+      scroll.focus({ preventScroll: true });
+    });
+  }
   let drag: { r: number; c: number } | undefined;
   root.addEventListener(
     "pointerdown",
@@ -618,17 +677,7 @@ export function grid(
       const jump = target.closest<SVGElement>("[data-jump]");
       if (jump) {
         const { sheet: name, area } = JSON.parse(jump.dataset.jump!);
-        selectSheet(name, name !== sheet.name).then((ok) => {
-          if (!ok || sheet.name !== name || signal.aborted) return;
-          if (area.endR > sheet.count && sheet.truncated) {
-            loading.textContent = "This link is outside the loaded rows.";
-            loading.hidden = false;
-            return;
-          }
-          choose(area);
-          reveal(area.r, area.c, true);
-          scroll.focus({ preventScroll: true });
-        });
+        follow(name, area);
         return;
       }
       const group = target.closest<SVGElement>("[data-outline]");
@@ -813,6 +862,17 @@ export function grid(
         return;
       }
       if (sheet.chartSheet) return;
+      if (e.key === "Enter" && state.cursor) {
+        const p = state.cursor.focus;
+        const { r, c } = sheet.merges.find((m) => contains(m, p.r, p.c)) ?? p;
+        const cell = sheet.rows.get(r)?.get(c);
+        if (cell?.jump || cell?.link) {
+          e.preventDefault();
+          if (cell.jump) follow(cell.jump.sheet, cell.jump.area);
+          else window.open(cell.link, "_blank", "noopener,noreferrer");
+          return;
+        }
+      }
       if (e.key === "Escape") {
         closeMenu?.();
         const p = state.cursor?.anchor;

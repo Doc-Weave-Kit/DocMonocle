@@ -40,6 +40,7 @@ export interface Series {
   x?: Datum[];
   format?: string | number;
   color: string;
+  trend?: { from: number; to: number; start: number; end: number; ink: string };
   pointColors: Record<number, string>;
   lineWidth: number;
   dash?: string;

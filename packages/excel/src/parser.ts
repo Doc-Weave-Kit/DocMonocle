@@ -276,7 +276,6 @@ export function openWorkbook(
               Number.isFinite(+v)
             ) {
               result.numeric = true;
-              result.raw = v;
               if (recordNumbers) raw.set(result, +v);
               const code = styles[style]?.format ?? 0;
               try {
@@ -287,6 +286,7 @@ export function openWorkbook(
                 );
                 result.text = v;
               }
+              if (!recordNumbers && +result.text !== +v) raw.set(result, +v);
               if (typeof code === "string") {
                 const sections = code.split(";");
                 const section =
@@ -301,7 +301,15 @@ export function openWorkbook(
               sheet.usedRows = Math.max(sheet.usedRows, r);
               sheet.usedCols = Math.max(sheet.usedCols, c);
             }
-            if (styles[style]?.wrap && result.text && !sheet.heights.has(r))
+            if (
+              (styles[style]?.wrap ||
+                styles[style]?.rotation ||
+                result.runs ||
+                result.text.includes("\n") ||
+                (styles[style]?.font.size ?? 0) > 12) &&
+              result.text &&
+              !sheet.heights.has(r)
+            )
               sheet.automatic.add(r);
             values.set(c, result);
           }
@@ -325,7 +333,7 @@ export function openWorkbook(
         }
         if (!loadNow) return;
         for (const [cell, expr] of formulas) {
-          const link = hyperlink(expr, sheet);
+          const link = hyperlink(expr, sheet, raw);
           if (!link) continue;
           if (cell.formula) {
             cell.text = link.label;
@@ -378,7 +386,7 @@ export function openWorkbook(
           sheet.count = Math.max(sheet.count, bounds.endR);
         }
         const auto = root.one("autoFilter");
-        if (auto) filter(auto, sheet, date1904);
+        if (auto) filter(auto, sheet, date1904, raw);
         for (const node of root.one("hyperlinks")?.children ?? []) {
           const { r, c } = range(node.a.ref),
             url = links.get(node.a["r:id"])?.target;
@@ -399,7 +407,7 @@ export function openWorkbook(
                 : xml(parts.get(rel.target));
               table(sheet, node, themeStyles.palette, actualLimit);
               const auto = node.one("autoFilter");
-              if (auto) filter(auto, sheet, date1904);
+              if (auto) filter(auto, sheet, date1904, raw);
             } catch {
               sheet.warnings.add("A table style could not be displayed.");
             }
@@ -419,9 +427,6 @@ export function openWorkbook(
             targets.get(sheet)!.push(rel.target);
           }
         }
-        for (const row of sheet.rows.values())
-          for (const cell of row.values())
-            if (cell.raw !== undefined) delete cell.raw;
       });
     }
     for (const s of sheets) if (!s.deferred) ensure(s);

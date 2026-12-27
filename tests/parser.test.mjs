@@ -713,3 +713,42 @@ test("Binary records reuse the table, pivot chart, data bar and sparkline reader
   assert.equal(s.rows.get(4).get(3).effect.bar.end, 1);
   assert.deepEqual(s.rows.get(2).get(4).spark.values, [0.01, 0.02, 0.03]);
 });
+
+test("date categories, theme luminance and linear trend stay attached to the saved series", () => {
+  const dates = [45000, 45002, 45004, 45009, 45012, 45013];
+  const chart = changeChart(1, (xml) =>
+    xml
+      .replaceAll("c:catAx", "c:dateAx")
+      .replace(
+        /<c:cat>.*?<\/c:cat>/gs,
+        '<c:cat><c:numLit><c:formatCode>yyyy-mm-dd</c:formatCode><c:ptCount val="6"/>' +
+          dates
+            .map((v, i) => '<c:pt idx="' + i + '"><c:v>' + v + "</c:v></c:pt>")
+            .join("") +
+          "</c:numLit></c:cat>",
+      )
+      .replace(
+        '<a:srgbClr val="16765D"/>',
+        '<a:schemeClr val="accent1"><a:lumMod val="0"/><a:lumOff val="100000"/></a:schemeClr>',
+      )
+      .replace(
+        "<c:val>",
+        '<c:trendline><c:trendlineType val="linear"/></c:trendline><c:val>',
+      ),
+  ).sheets[2].charts[0].preview;
+  const s = chart.groups[0].series[0];
+  assert.deepEqual(s.x, dates);
+  assert.equal(s.color, "#ffffff");
+  assert.equal(s.trend.from, 0);
+  assert.equal(s.trend.to, 5);
+  assert.ok(Number.isFinite(s.trend.start));
+  assert.equal(
+    changeChart(1, (s) =>
+      s.replace(
+        "<c:val>",
+        '<c:trendline><c:trendlineType val="poly"/></c:trendline><c:val>',
+      ),
+    ).sheets[2].charts[0].preview.issue,
+    "layout",
+  );
+});

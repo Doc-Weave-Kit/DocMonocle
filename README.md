@@ -10,7 +10,7 @@ Read-only XLSX, XLSB, CSV, TSV and Markdown preview for the browser. React provi
 
 ![DocMonocle playground showing a workbook with frozen headers, value filters and two visible sheets](docs/preview.png)
 
-Choose XLSX, CSV or XLSB from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
+Choose XLSX, CSV, XLSB or MD from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
 
 ## Try the example
 
@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open [the playground](http://127.0.0.1:4173). The file picker belongs to the demo. Select a local XLSX file to replace the sample. Its bytes stay in your browser. Rebuild after editing source files.
+Open [the playground](http://127.0.0.1:4173). The file picker belongs to the demo. Select any supported local file to replace the sample. Its bytes stay in your browser. Rebuild after editing source files.
 
 ## Use in React
 
@@ -80,7 +80,7 @@ export function Report() {
 | enableSelection, enableCopy, enableFilters | true | enable the corresponding interactions |
 | allowHideColumns, allowUnhideColumns | true | enable temporary column changes |
 
-Click or drag to select, move with arrow keys, copy visible values as TSV with Ctrl/Cmd+C, and right-click a column letter for visibility, filter reset and view controls. Click the small filter button on an existing worksheet or table filter to select values. Changes stay local to each sheet. Sheet switching keeps scroll position and selection. Tabs fit their names between 72 and 200 CSS pixels. Hover a clipped label for the full name or scroll the tab strip horizontally.
+The grid exposes the active coordinate, column heading and value to assistive technology. Press Enter on a selected link to follow it. Click or drag to select, move with arrow keys, copy visible values as TSV with Ctrl/Cmd+C, and right-click a column letter for visibility, filter reset and view controls. Click the small filter button on an existing worksheet or table filter to select values. Changes stay local to each sheet. Sheet switching keeps scroll position and selection. Tabs fit their names between 72 and 200 CSS pixels. Hover a clipped label for the full name or scroll the tab strip horizontally.
 
 Use `ref.current.setZoom(1.25)`. After loading, `ref.current.excel` exposes `sheets`, `activeSheet`, `truncated`, `selectSheet(nameOrIndex)`, `scrollToCell(a1)`, `selectRange("A1:C5")`, `hideColumn("B")`, `unhideColumn("B")`, `unhideColumn()`, `clearFilters()` and `resetView()`. Changing Excel options reloads the workbook.
 
@@ -127,7 +127,7 @@ Try **Charts**, **Trends** and **PivotChart** in the live demo. The nine SVG cha
 
 DocMonocle prefers the workbook’s saved chart cache. If absent, it can read simple horizontal or vertical A1 ranges on loaded sheets using raw cell values. It never recomputes a pivot cache, fetches external sources or rewrites charts in response to temporary worksheet filters. Pivot field controls and slicers are not interactive. Excel’s automatic layout, theme variants, typography, multi-level labels and marker shapes can differ.
 
-Unsupported types, unsupported layouts (including trendlines and logarithmic axes), unavailable data and oversized charts show an English notice at the original location. Download and open the workbook in Excel to inspect these charts. The default limits are 10,000 data points, 64 series and 4 MiB of chart XML per chart, with a shared 100,000-point budget per workbook. No downsampling is used. Encrypted workbooks are rejected before worksheet parsing. Ordinary sheet editing protection does not prevent preview.
+Simple linear trendlines are drawn for unstacked column, line and scatter series from the saved points. Unsupported types and layouts (including polynomial trends, forecast extensions, equations and logarithmic axes), unavailable data and oversized charts show an English notice at the original location. Download and open the workbook in Excel to inspect these charts. The default limits are 10,000 data points, 64 series and 4 MiB of chart XML per chart, with a shared 100,000-point budget per workbook. No downsampling is used. Encrypted workbooks are rejected before worksheet parsing. Ordinary sheet editing protection does not prevent preview.
 
 ## Scope and limits
 

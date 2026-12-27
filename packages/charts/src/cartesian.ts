@@ -103,6 +103,9 @@ export function cartesian({ chart, box, measure, root }: Surface) {
         ? s.flatMap((a) => a.flatMap((p) => (p ? [p.to] : [])))
         : [],
     );
+    for (const group of selected)
+      for (const s of group.series)
+        if (s.trend) values.push(s.trend.start, s.trend.end);
     // Keep a little headroom above positive data on automatic value axes.
     const peak = values.length ? Math.max(...values) : 0;
     const auto =
@@ -195,7 +198,14 @@ export function cartesian({ chart, box, measure, root }: Surface) {
       svg("line", { x1, y1, x2, y2, stroke: "#d9d9d9", "stroke-width": 1 }),
     );
   const extent = horizontal ? h : w;
-  const slot = extent / Math.max(1, between ? count : count - 1);
+  let slot = extent / Math.max(1, between ? count : count - 1);
+  if (cat?.date && xScale && count > 1) {
+    const dates = [...new Set(xValues)].sort((a, b) => a - b);
+    for (let i = 1; i < dates.length; i++) {
+      const gap = Math.abs(xScale.map(dates[i]) - xScale.map(dates[i - 1]));
+      slot = Math.min(slot, extent * gap * (between ? (count - 1) / count : 1));
+    }
+  }
   const fraction = (i: number, s: Series) => {
     if (xScale) {
       const v = s.x?.[i];
@@ -470,6 +480,21 @@ export function cartesian({ chart, box, measure, root }: Surface) {
         }
       }
       flush();
+      if (s.trend) {
+        const t = s.trend;
+        group.append(
+          svg("line", {
+            "data-trend": "linear",
+            x1: coordinate(t.from, s),
+            x2: coordinate(t.to, s),
+            y1: pos(t.start),
+            y2: pos(t.end),
+            stroke: t.ink,
+            "stroke-width": 1.8,
+            "stroke-dasharray": "5 3",
+          }),
+        );
+      }
       group.append(marks);
     }
   }

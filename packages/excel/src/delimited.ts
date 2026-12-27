@@ -88,7 +88,7 @@ export function delimited(data: ArrayBuffer, options: ParseOptions): Book {
         break outer;
       }
       if (field.length > 1048576)
-        throw Error("Delimited field exceeds 1 MiB characters");
+        throw Error("Delimited field exceeds 1,048,576 characters");
       if (quoted) {
         if (ch === '"') {
           quoted = false;

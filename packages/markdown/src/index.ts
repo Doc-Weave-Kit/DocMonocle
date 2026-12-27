@@ -121,6 +121,7 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
       case "list_item": {
         const li = element("li");
         if (t.task) {
+          li.style.listStyle = "none";
           const box = element("input", li) as HTMLInputElement;
           box.type = "checkbox";
           box.disabled = true;
@@ -130,7 +131,9 @@ function render(parent: HTMLElement, tokens: Token[], depth = 0) {
         break;
       }
       case "table": {
-        const table = element("table"),
+        const wrap = element("div");
+        wrap.className = "table";
+        const table = element("table", wrap),
           head = element("thead", table),
           body = element("tbody", table);
         [t.header, ...t.rows].forEach((row, i) => {
@@ -155,7 +158,7 @@ export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
       progress("rendering");
       const root = document.createElement("div");
       root.style.cssText =
-        "height:100%;overflow:auto;background:white;color:#1b2e28";
+        "container-type:inline-size;height:100%;overflow:auto;background:white;color:#1b2e28";
       const shadow = root.attachShadow({ mode: "open" }),
         style = document.createElement("style"),
         article = document.createElement("article");
@@ -164,7 +167,9 @@ export function markdown(options: MarkdownOptions = {}): Plugin<MarkdownView> {
    h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.25em 0 .5em}h1,h2{padding-bottom:.3em;border-bottom:1px solid #dce5e2}
    article>:first-child{margin-top:0}pre,code{font-family:ui-monospace,monospace;background:#f4f6f5;border-radius:4px}pre{padding:1em;overflow:auto}
    blockquote{color:#526a60;margin-left:0;padding-left:1em;border-left:4px solid #bad1c6}
-   a{color:#076c50}table{border-collapse:collapse}th,td{padding:.4em .8em;border:1px solid #d6e1dd}th{background:#eff6f2}`;
+   a{color:#076c50}table{border-collapse:collapse}th,td{padding:.4em .8em;border:1px solid #d6e1dd}th{background:#eff6f2}
+   .table{overflow-x:auto;overflow-wrap:normal}th,td{white-space:nowrap}
+   @container(max-width:520px){article{padding:1em}table{font-size:.85em}th,td{padding:.36em .46em}h1{font-size:1.6em}}`;
       render(article, tokens);
       article.tabIndex = 0;
       shadow.append(style, article);

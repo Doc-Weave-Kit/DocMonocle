@@ -1,4 +1,4 @@
-import { address, type Sheet } from "./model.js";
+import { address, type Cell, type Sheet } from "./model.js";
 
 export function external(value: string) {
   if (!/^(https?:\/\/|mailto:)/i.test(value) || /[\x00-\x1f\x7f]/.test(value))
@@ -12,7 +12,11 @@ export function external(value: string) {
 }
 
 // Deliberately closed grammar. Never interpret function calls, names or external references.
-export function hyperlink(formula: string, sheet: Sheet) {
+export function hyperlink(
+  formula: string,
+  sheet: Sheet,
+  raw: WeakMap<Cell, number>,
+) {
   const start = /^\s*=?\s*(?:_xlfn\.)?HYPERLINK\s*\(\s*/i.exec(formula);
   if (!start || formula.length > 8192) return;
   let i = start[0].length;
@@ -31,7 +35,7 @@ export function hyperlink(formula: string, sheet: Sheet) {
         const { r, c } = address(part),
           cell = sheet.rows.get(r)?.get(c);
         if (!cell || cell.formula || cell.center) return;
-        text += cell.numeric ? (cell.raw ?? cell.text) : cell.text;
+        text += cell.numeric ? (raw.get(cell) ?? cell.text) : cell.text;
       } catch {
         return;
       }

@@ -11,6 +11,7 @@ export interface Font {
 }
 export type Edge = { type: string; color: string };
 export interface Style {
+  pattern?: { type: string; ink: string };
   customFont?: boolean;
   font: Font;
   bg?: string;
@@ -41,7 +42,6 @@ export interface Cell {
   text: string;
   style: number;
   numeric?: boolean;
-  raw?: string;
   center?: boolean;
   runs?: Run[];
   color?: string;

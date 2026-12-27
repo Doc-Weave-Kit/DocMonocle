@@ -71,8 +71,12 @@ export function parseStyles(root?: Xml, theme?: Xml) {
   const fills =
     root?.one("fills")?.children.map((n) => {
       const pattern = n.one("patternFill");
-      if (pattern?.a.patternType !== "none")
-        return color(pattern?.one("fgColor")) || color(pattern?.one("bgColor"));
+      const type = pattern?.a.patternType;
+      if (!pattern || type === "none") return;
+      const fg = color(pattern.one("fgColor")),
+        bg = color(pattern.one("bgColor"));
+      if (!type || type === "solid") return { bg: fg ?? bg };
+      return { bg: bg ?? "#fff", pattern: { type, ink: fg ?? "#000" } };
     }) ?? [];
   const borders =
     root?.one("borders")?.children.map((n) => {
@@ -94,7 +98,7 @@ export function parseStyles(root?: Xml, theme?: Xml) {
     return {
       customFont: +a.fontId > 0,
       font: fonts[+a.fontId] ?? fonts[0] ?? {},
-      bg: fills[+a.fillId],
+      ...fills[+a.fillId],
       edges: borders[+a.borderId] ?? {},
       format: formats.get(a.numFmtId) ?? (+a.numFmtId || 0),
       align: align.horizontal,
