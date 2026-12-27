@@ -23,6 +23,13 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 - [x] P1.7 Rich text layout, including wrapped mixed-font runs.
 - [x] P1.8 Optional worksheet page break lines only. Print preview excluded.
 
+## Excel completion
+
+- [x] Keyboard navigation, directional range selection and zoom.
+- [ ] Lazy worksheets with safe cross-sheet chart and sparkline references.
+- [ ] Real SheetWeave reports, drawing and high-cardinality filter benchmarks.
+- [ ] Excel visual reference comparisons and reproducible desktop capture.
+
 ## Excel fidelity
 
 - [ ] Compare chart geometry and labels against desktop Excel reference images. Extend date axes, multi-level category labels, custom themes and trendlines.
@@ -31,7 +38,7 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 - [ ] Improve automatic heights, rich text wrapping, rotated text, pattern fills, table themes and conditional formats.
 - [ ] Extend saved filters to date groups, custom conditions and top values. Validate mixed hidden and filtered rows across Excel producers.
 - [ ] Test SheetWeave reports, embedded drawings and high-cardinality filters with measured memory and frame times.
-- [ ] Explore lazy sheet loading, a paged row store and viewport recycling. Add keyboard range extension and accessible cell descriptions.
+- [ ] Explore lazy sheet loading, a paged row store and viewport recycling. Improve screen reader navigation.
 
 ## Other formats and adapters
 

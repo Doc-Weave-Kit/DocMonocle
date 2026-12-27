@@ -11,7 +11,7 @@ Baseline is main at 9f9b3f8. The [roadmap](TODO.md) defines P0 and P1. Finish P0
 
 ## Next
 
-P0 and P1 are complete for the documented scope. Follow up with matched-font desktop Excel comparisons under Excel fidelity. No print preview is planned.
+Implement lazy worksheets, run the SheetWeave and browser benchmarks, then compare visual references.
 
 ## Verification log
 
@@ -22,3 +22,4 @@ P0 and P1 are complete for the documented scope. Follow up with matched-font des
 - P1.1–7 · npm test passed 21 tests. The Formats demo covers three sparkline styles, notes, internal navigation, wrapped runs and a textbox. Browser fixtures exercise a single-series ChartEx waterfall and a two-level category axis. Support targets saved snapshots, visible A1 ranges and basic presets. Date-axis sparklines, grouped/freeform drawings, full threaded discussion UI and advanced typography remain limited. No desktop Excel comparison.
 - P1.8 · Print preview was removed at the user's request. Only optional page break lines remain, off by default. 24 tests passed, including manual breaks, scaled page bounds, threaded comments, arrow geometry, Normal style, table totals and unavailable destinations. Inspected the Formats worksheet and page breaks in Chromium. One rectangular area is supported and automatic boundaries are estimates.
 - Sheet tabs · npm test passed all 24 tests. Checked 390px and 1440px widths. Short, medium and long names measured 72, 108 and 200 CSS pixels on the mobile fixture. Labels stay within the tab, use ellipsis and preserve full text in title. Inspected the active tab after horizontal scrolling.
+- Excel keyboard · 24 tests passed, including directional selection reversal, Ctrl+End on truncated data, merged Home, hidden columns, tab switching and zoom. Browser-reserved shortcuts depend on the host.

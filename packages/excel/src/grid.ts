@@ -1,3 +1,4 @@
+import { navigate, extend, type Cursor } from "./navigation.js";
 import { paginate, breaks, type Pages } from "./pages.js";
 import { visibility } from "./outline.js";
 import { chartLayer } from "../../charts/src/render.js";
@@ -136,6 +137,7 @@ export function grid(
       choices: initial(sheet),
       changed: new Set<number>(),
       selection: undefined as Range | undefined,
+      cursor: undefined as Cursor | undefined,
       left: 0,
       top: 0,
     };
@@ -417,9 +419,23 @@ export function grid(
     render();
     if (notify) opt.onSheetChange?.(sheet.name, index);
   }
-  function choose(b: Range) {
+  function choose(b: Range, cursor?: Cursor) {
     if (opt.enableSelection === false) return;
     state.selection = b;
+    state.cursor = cursor ?? {
+      anchor: { r: b.r, c: b.c },
+      focus: { r: b.endR, c: b.endC },
+    };
+    const focus = state.cursor.focus;
+    const merged = sheet.merges.find((m) => contains(m, focus.r, focus.c));
+    const active = merged ?? focus;
+    scroll.setAttribute(
+      "aria-description",
+      label(active.c) +
+        active.r +
+        " " +
+        (sheet.rows.get(active.r)?.get(active.c)?.text ?? ""),
+    );
     schedule();
     const start = label(b.c) + b.r,
       end = label(b.endC) + b.endR;
@@ -579,7 +595,8 @@ export function grid(
     (e) => {
       if (drag && e.buttons) {
         const p = hit(e);
-        if (p.r !== drag.r || p.c !== drag.c) choose(normalize(drag, p));
+        if (p.r !== drag.r || p.c !== drag.c)
+          choose(extend(sheet, drag, p), { anchor: drag, focus: p });
       }
     },
     { signal },
@@ -673,35 +690,75 @@ export function grid(
     "keydown",
     (e) => {
       if (opt.enableSelection === false) return;
-      const b = state.selection ?? range("A1");
-      const { x, y } = scene;
-      let r = b.r,
-        c = b.c;
-      switch (e.key) {
-        case "ArrowDown":
-          r = y.at(y.start(b.endR + 1));
-          break;
-        case "ArrowRight":
-          c = x.at(x.start(b.endC + 1));
-          break;
-        case "ArrowUp":
-          r = y.at(y.start(r) - 1);
-          break;
-        case "ArrowLeft":
-          c = x.at(x.start(c) - 1);
-          break;
-        default:
-          return;
+      if (e.altKey || e.isComposing || e.defaultPrevented) return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && (e.key === "PageUp" || e.key === "PageDown")) {
+        e.preventDefault();
+        const n = index + (e.key === "PageDown" ? 1 : -1);
+        if (book.sheets[n]) selectSheet(n);
+        return;
       }
+      if (sheet.chartSheet) return;
+      if (e.key === "Escape") {
+        closeMenu?.();
+        const p = state.cursor?.anchor;
+        if (p) choose(extend(sheet, p, p));
+        return;
+      }
+      if (
+        ![
+          "ArrowDown",
+          "ArrowRight",
+          "ArrowLeft",
+          "ArrowUp",
+          "Home",
+          "End",
+          "PageUp",
+          "PageDown",
+        ].includes(e.key) &&
+        !(ctrl && e.key.toLowerCase() === "a") &&
+        !(e.key === " " && (ctrl || e.shiftKey))
+      )
+        return;
       e.preventDefault();
-      if (!x.size(c) || !y.size(r)) return;
-      choose(
-        sheet.merges.find((m) => contains(m, r, c)) ??
-          normalize({ r, c }, { r, c }),
+      const nav = navigate(
+        sheet,
+        scene.x,
+        scene.y,
+        state.cursor,
+        e.key,
+        ctrl,
+        e.shiftKey,
+        scroll.clientHeight - T - fy,
       );
-      reveal(r, c);
+      if (!nav) return;
+      choose(nav.area, nav);
+      if (e.key === "Home" && ctrl) scroll.scrollTo(0, 0);
+      else if (e.key === "Home") scroll.scrollLeft = 0;
+      else if (e.key !== " " && e.key.toLowerCase() !== "a")
+        reveal(nav.focus.r, nav.focus.c);
     },
     { signal },
+  );
+  scroll.addEventListener(
+    "wheel",
+    (e) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.deltaY || sheet.chartSheet) return;
+      e.preventDefault();
+      const pos = hit(e),
+        oldX = scene.x.start(pos.c),
+        oldY = scene.y.start(pos.r);
+      const beforeX = scroll.scrollLeft * sx,
+        beforeY = scroll.scrollTop * sy;
+      setZoom(Math.round((z - Math.sign(e.deltaY) * 0.1) * 100) / 100);
+      scroll.scrollTo(
+        (beforeX + (pos.c > sheet.freezeX ? scene.x.start(pos.c) - oldX : 0)) /
+          sx,
+        (beforeY + (pos.r > sheet.freezeY ? scene.y.start(pos.r) - oldY : 0)) /
+          sy,
+      );
+    },
+    { signal, passive: false },
   );
   scroll.addEventListener(
     "copy",
@@ -785,6 +842,12 @@ export function grid(
     selectSheet,
     clearFilters,
     resetView,
+    get selection() {
+      return state.selection ? { ...state.selection } : undefined;
+    },
+    get zoom() {
+      return z;
+    },
     get activeSheet() {
       return sheet.name;
     },

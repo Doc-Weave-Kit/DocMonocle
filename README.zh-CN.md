@@ -50,6 +50,10 @@ export function Preview({ file }: { file?: Source }) {
 
 通过 ref.current.excel 调用 selectSheet、scrollToCell、selectRange、hideColumn、unhideColumn、clearFilters 和 resetView。工作表序号从 0 开始，只统计可见工作表。完整参数、原生 TypeScript 用法见 [英文文档](README.md)。
 
+## 快捷键
+
+先让表格获得焦点。方向键移动，Ctrl + 方向键跳到数据边界或下一段，配合 Shift 扩展和收缩选区。Home / End 跳到行首、行尾，Ctrl + Home / End 跳到首个可见单元格或已加载使用区域的可见右下角。Page Up / Down 翻页，配合 Ctrl 切换工作表。Ctrl + A 全选已加载区域，Ctrl + 空格选列，Shift + 空格选行，Esc 收起选区，Ctrl + 滚轮缩放。Mac 可用 Command 代替 Ctrl，系统和浏览器保留的快捷键可能无法传入组件。通过视图对象的 `selection` 和 `zoom` 可读取选区和缩放比例。
+
 ## 工作表细节
 
 打开示例的 **Formats** 工作表，点击行列分组按钮展开或折叠，点击 B5 右上角查看备注，点击 A14 跳转到汇总页。第 15 行展示混合字体、折线、柱形和盈亏迷你图。点击标签栏提示可查看预览限制。

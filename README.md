@@ -91,6 +91,10 @@ viewer.destroy()
 
 The core needs an empty, sized container. By default the bundle creates a Blob worker. For restrictive CSPs, serve the packaged `dist/worker.js` on your origin and pass `workerUrl="/worker.js"`. Embedded pictures use blob URLs.
 
+## Keyboard shortcuts
+
+Focus the grid first. Use arrows to move, Ctrl+arrows to jump across contiguous data or gaps, and Shift with either to extend or shrink a selection. Home and End go to row boundaries. Ctrl+Home and Ctrl+End go to the first visible cell and the last visible corner of the loaded used range. Page Up/Down move one viewport. Ctrl+Page Up/Down switches sheets. Ctrl+A selects the loaded range, Ctrl+Space selects columns and Shift+Space selects rows. Escape collapses the selection and Ctrl+wheel zooms. Command works as the Ctrl modifier when the browser forwards the event. Read `excel.selection` (one-based bounds) and `excel.zoom` on the view. Reserved system shortcuts may remain unavailable.
+
 ## Worksheet details
 
 Open **Formats** to toggle nested outlines, click the B5 corner marker for a note, or follow A14 to the summary. Row 15 demonstrates mixed fonts and line, column and win/loss sparklines. Click the notice beside the tabs for preview limitations.

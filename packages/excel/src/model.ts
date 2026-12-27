@@ -68,6 +68,8 @@ export interface Sheet {
   groupedCols: Set<number>;
   showOutline: boolean;
   rows: Map<number, Map<number, Cell>>;
+  usedRows: number;
+  usedCols: number;
   cols: number;
   count: number;
   heights: Map<number, number>;

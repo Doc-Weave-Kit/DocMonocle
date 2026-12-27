@@ -133,6 +133,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       showOutline: true,
       rows: new Map(),
       cols: 1,
+      usedRows: 1,
+      usedCols: 1,
       count: 1,
       heights: new Map(),
       widths: new Map(),
@@ -232,6 +234,10 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
               )?.[1];
           }
         }
+        if (result.text || result.formula || result.style) {
+          sheet.usedRows = Math.max(sheet.usedRows, r);
+          sheet.usedCols = Math.max(sheet.usedCols, c);
+        }
         values.set(c, result);
       }
       if (values.size) sheet.rows.set(r, values);
@@ -273,6 +279,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       if (bounds.r > limit) continue;
       bounds.endR = Math.min(bounds.endR, limit);
       sheet.merges.push(bounds);
+      sheet.usedRows = Math.max(sheet.usedRows, bounds.endR);
+      sheet.usedCols = Math.max(sheet.usedCols, bounds.endC);
       sheet.cols = Math.max(sheet.cols, bounds.endC);
       sheet.count = Math.max(sheet.count, bounds.endR);
     }

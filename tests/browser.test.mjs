@@ -118,6 +118,55 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
       () => data.byteLength > 0 && viewer.current.excel.truncated,
     ),
   );
+  const select = (cell) =>
+    p.evaluate((cell) => viewer.current.excel.selectRange(cell), cell);
+  const position = () => p.evaluate(() => viewer.current.excel.selection);
+  await select("C4");
+  await p.keyboard.press("Control+End");
+  assert.deepEqual(await position(), { r: 6, c: 9, endR: 6, endC: 9 });
+  await p.keyboard.press("Control+Home");
+  assert.deepEqual(await position(), { r: 1, c: 1, endR: 1, endC: 9 });
+  await select("C4");
+  await p.keyboard.press("Control+Shift+ArrowDown");
+  assert.deepEqual(await position(), { r: 4, c: 3, endR: 6, endC: 3 });
+  await p.keyboard.press("Shift+ArrowUp");
+  assert.equal((await position()).endR, 5);
+  await p.keyboard.press("Escape");
+  assert.equal((await position()).endR, 4);
+  await p.keyboard.press("Shift+ArrowLeft");
+  assert.equal((await position()).c, 2);
+  await p.keyboard.press("Shift+ArrowRight");
+  assert.equal((await position()).c, 3);
+  await p.keyboard.press("Control+Space");
+  assert.deepEqual(await position(), { r: 1, c: 3, endR: 6, endC: 3 });
+  await p.keyboard.press("Shift+Space");
+  assert.deepEqual(await position(), { r: 4, c: 1, endR: 4, endC: 9 });
+  await p.keyboard.press("Meta+a");
+  assert.deepEqual(await position(), { r: 1, c: 1, endR: 6, endC: 9 });
+  await select("G4");
+  await p.keyboard.press("ArrowRight");
+  assert.equal((await position()).c, 9);
+  await p.keyboard.press("Home");
+  assert.equal((await position()).c, 1);
+  await p.keyboard.press("PageDown");
+  assert.equal((await position()).r, 6);
+  await grid.evaluate((el) =>
+    el.dispatchEvent(
+      new WheelEvent("wheel", {
+        ctrlKey: true,
+        deltaY: -1,
+        clientX: 120,
+        clientY: 120,
+      }),
+    ),
+  );
+  assert.equal(await p.evaluate(() => viewer.current.excel.zoom), 1.1);
+  await grid.evaluate((el) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "PageDown", ctrlKey: true }),
+    ),
+  );
+  await p.getByRole("tab", { name: "Summary", selected: true }).waitFor();
   // Extend the actual package with 20k sparse rows and force a background filter.
   const parts = unzipSync(await readFile("playground/sample.xlsx"));
   const path = "xl/worksheets/sheet1.xml";
@@ -293,13 +342,11 @@ test("Pages demo loads from a project path and opens local files without uploads
       .replace('name="Summary"', 'name="Monthly sales"')
       .replace('name="Formats"', 'name="' + long + '"'),
   );
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "tabs.xlsx",
-      mimeType: "application/octet-stream",
-      buffer: Buffer.from(zipSync(parts)),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "tabs.xlsx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(zipSync(parts)),
+  });
   await page.getByRole("tab", { name: "A", exact: true }).waitFor();
   const widths = await page
     .getByRole("tab")
