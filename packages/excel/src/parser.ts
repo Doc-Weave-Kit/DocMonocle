@@ -1,7 +1,9 @@
 import { table } from "./tables.js";
 import { readOutline } from "./outline.js";
 import { conditional, hasRules } from "./conditional.js";
-import { drawings } from "./drawings.js";
+import { comments, destination, sparklines } from "./extras.js";
+import { sparkMarker } from "./conditional.js";
+import { drawings, references } from "./drawings.js";
 import { themeColors } from "../../charts/src/parser.js";
 import { format } from "ssf";
 import {
@@ -78,9 +80,21 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   const targets = new Map<Sheet, string[]>(),
     limitsBySheet = new Map<Sheet, number>();
   const raw = new WeakMap<Cell, number>();
-  const needsNumbers = [...parts.keys()].some((k) =>
-    /\/charts\/[^/]+\.xml$/i.test(k),
-  );
+  const people = new Map<string, string>(),
+    names = new Map<string, string>();
+  const persons = part("person");
+  if (persons)
+    for (const person of xml(persons).children)
+      people.set(person.a.id, person.a.displayName);
+  for (const n of workbook.one("definedNames")?.children ?? [])
+    if (n.a.localSheetId === undefined)
+      names.set(n.a.name.toLowerCase(), n.text);
+  const jumps: { sheet: Sheet; cell: Cell; value: string }[] = [],
+    sparks = new Map<Sheet, Xml>();
+  const needsNumbers =
+    [...parts].some(
+      ([k, v]) => k.includes("/worksheets/") && hasRules(v, sparkMarker),
+    ) || [...parts.keys()].some((k) => /\/charts\/[^/]+\.xml$/i.test(k));
 
   let active = 0,
     cells = 0,
@@ -131,6 +145,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       grid: true,
       truncated: false,
       pictures: [],
+      shapes: [],
       charts: [],
       chartSheet: link.kind === "chartsheet",
     };
@@ -221,6 +236,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       if (values.size) sheet.rows.set(r, values);
       return true;
     });
+    const groups = root.one("extLst")?.find("sparklineGroups");
+    if (groups) sparks.set(sheet, groups);
     conditional(root, sheet, themeStyles, raw, limit);
     const view = root.find("sheetView"),
       pane = view?.one("pane")?.a;
@@ -257,6 +274,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       const { r, c } = range(node.a.ref),
         url = links.get(node.a["r:id"])?.target;
       const value = sheet.rows.get(r)?.get(c);
+      if (value && node.a.location && !node.a["r:id"])
+        jumps.push({ sheet, cell: value, value: node.a.location });
       if (value && url && /^(https?:\/\/|mailto:)/i.test(url)) value.link = url;
     }
     for (const rel of links.values()) {
@@ -271,6 +290,10 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
         const auto = node.one("autoFilter");
         if (auto) filter(auto, sheet);
       }
+      if (
+        ["comments", "threadedComment", "threadedComments"].includes(rel.kind)
+      )
+        comments(sheet, xml(parts.get(rel.target)), people, limit);
       if (rel.kind === "drawing") {
         if (!targets.has(sheet)) targets.set(sheet, []);
         targets.get(sheet)!.push(rel.target);
@@ -280,6 +303,23 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
     sheets.push(sheet);
   }
   if (!sheets.length) throw Error("No visible worksheet found");
+  const sparkBudget = { used: 0 };
+  for (const [sheet, groups] of sparks)
+    sparklines(
+      sheet,
+      groups,
+      references(sheets, sheet, raw, styles, limitsBySheet),
+      themeStyles.color,
+      limitsBySheet.get(sheet)!,
+      sparkBudget,
+    );
+  for (const { sheet, cell, value } of jumps) {
+    cell.jump = destination(value, sheet, sheets, limitsBySheet, names);
+    if (!cell.jump)
+      sheet.warnings.add(
+        "Some internal links point outside the available preview.",
+      );
+  }
   drawings(
     parts,
     targets,

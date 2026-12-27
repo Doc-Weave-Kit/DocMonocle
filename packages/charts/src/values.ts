@@ -52,6 +52,7 @@ export function vector(
       if (!levels.length) fail("missing");
       const columns = levels.map((l) => points(l, size, false)).reverse();
       const previous: string[] = [];
+      const expanded = columns.map(() => [] as string[]);
       const values = Array.from({ length: size }, (_, i) => {
         for (let j = 0; j < columns.length; j++) {
           const v = columns[j][i];
@@ -60,9 +61,10 @@ export function vector(
             previous[j] = String(v);
           } else if (j === columns.length - 1) previous[j] = "";
         }
+        expanded.forEach((level, j) => level.push(previous[j] ?? ""));
         return previous.filter(Boolean).join(" / ");
       });
-      return { values };
+      return { values, levels: expanded.reverse() };
     }
     if (size && cache.one("pt")) {
       const values = points(cache, size, numbers);

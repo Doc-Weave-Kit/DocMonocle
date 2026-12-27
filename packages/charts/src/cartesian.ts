@@ -88,7 +88,9 @@ export function cartesian({ chart, box, measure, root }: Surface) {
   if (numericX && all.some((s) => !s.x)) fail("layout");
   const xScale = numericX ? scale(xValues, cat, false, 6) : undefined;
   const between =
-    groups.some((g) => g.kind === "column" || g.kind === "bar") ||
+    groups.some(
+      (g) => g.kind === "waterfall" || g.kind === "column" || g.kind === "bar",
+    ) ||
     (axis(first.yAxis)?.between ?? false);
   const stacks = groups.map((g) => stack(g, chart.blank));
   const ids = Array.from(new Set(groups.map((g) => g.yAxis)));
@@ -134,7 +136,10 @@ export function cartesian({ chart, box, measure, root }: Surface) {
     text(root, s, x, y, 12, anchor, "#595959", rotate);
   }
   const { x: bx, y: by, width: bw, height: bh } = box;
-  const cats = longest.categories;
+  const levels = cat?.hidden ? undefined : longest.levels;
+  const cats = levels?.[0] ?? longest.categories;
+  const depth = (levels?.length ?? 1) - 1;
+  const groupWidth = Math.min(90, (bw * 0.35) / Math.max(1, depth));
   const maxCatWidth = Math.max(
     0,
     ...cats
@@ -156,7 +161,9 @@ export function cartesian({ chart, box, measure, root }: Surface) {
   const l =
     bx +
     (horizontal
-      ? Math.min(maxCatWidth + 10, bw * 0.34) + (cat?.title ? 20 : 0)
+      ? depth * groupWidth +
+        Math.min(maxCatWidth + 10, bw * 0.34) +
+        (cat?.title ? 20 : 0)
       : Math.max(endPad, pad(false))) +
     6;
   const r =
@@ -164,7 +171,11 @@ export function cartesian({ chart, box, measure, root }: Surface) {
     bw -
     (horizontal ? mapped[0].width / 2 + 5 : Math.max(pad(true), endPad) + 8);
   const top = by + 9,
-    bottom = by + bh - ((horizontal ? mapped[0].spec : cat)?.title ? 43 : 25);
+    bottom =
+      by +
+      bh -
+      (horizontal ? 0 : depth * 18) -
+      ((horizontal ? mapped[0].spec : cat)?.title ? 43 : 25);
   const w = r - l,
     h = bottom - top;
   if (w < 30 || h < 24) fail("layout");
@@ -242,7 +253,12 @@ export function cartesian({ chart, box, measure, root }: Surface) {
           "middle",
           -90,
         );
-      else axisText(short(cat.title, w, measure, 12), l + w / 2, bottom + 35);
+      else
+        axisText(
+          short(cat.title, w, measure, 12),
+          l + w / 2,
+          bottom + 35 + depth * 18,
+        );
     }
     if (xScale && !cat?.date) {
       const each = Math.max(1, Math.ceil((xScale.ticks.length * 56) / w));
@@ -261,7 +277,7 @@ export function cartesian({ chart, box, measure, root }: Surface) {
       for (let i = 0; i < count; i += step) {
         const p = coordinate(i, longest);
         const max = horizontal
-          ? l - bx - 10
+          ? l - bx - 10 - depth * groupWidth
           : Math.min(slot * step - 3, 2 * Math.min(p - bx, bx + bw - p) + 8);
         const name = short(cats[i], Math.max(10, max), measure, 12);
         if (horizontal) axisText(name, l - 7, p + 4, "end");
@@ -272,6 +288,44 @@ export function cartesian({ chart, box, measure, root }: Surface) {
       }
     }
   }
+  if (levels)
+    for (let level = 1; level < levels.length; level++) {
+      const row = levels[level];
+      const equal = (i: number, j: number) =>
+        levels!.slice(level).every((v) => v[i] === v[j]);
+      for (let i = 0; i < count; ) {
+        let j = i + 1;
+        while (j < count && equal(i, j)) j++;
+        const start = coordinate(i, longest),
+          end = coordinate(j - 1, longest);
+        const center = (start + end) / 2;
+        if (row[i] && (!horizontal || slot * (j - i) >= 12)) {
+          const name = short(
+            row[i],
+            Math.max(6, horizontal ? groupWidth - 5 : slot * (j - i) - 4),
+            measure,
+            12,
+          );
+          const node = text(
+            root,
+            name,
+            horizontal
+              ? bx + (cat?.title ? 20 : 0) + (depth - level + 0.5) * groupWidth
+              : center,
+            horizontal ? center + 4 : bottom + 17 + 18 * level,
+            12,
+          );
+          node.setAttribute("data-category-level", String(level));
+        }
+        if (i) {
+          const edge = (start + coordinate(i - 1, longest)) / 2;
+          if (horizontal)
+            grid(l, edge, bx + (depth - level) * groupWidth, edge);
+          else grid(edge, bottom, edge, bottom + 18 * (level + 1));
+        }
+        i = j;
+      }
+    }
   const base = mapped[0].domain;
   const origin = Math.max(0, Math.min(1, base.map(mapped[0].spec?.cross ?? 0)));
   if (horizontal) grid(l + origin * w, top, l + origin * w, bottom);
@@ -294,7 +348,8 @@ export function cartesian({ chart, box, measure, root }: Surface) {
     const bins = g.stack === "plain" ? g.series.length : 1;
     const space = 1 - g.overlap / 100,
       barSize = slot / (1 + space * (bins - 1) + g.gap / 100);
-    const bars = g.kind === "bar" || g.kind === "column";
+    const bars =
+      g.kind === "waterfall" || g.kind === "bar" || g.kind === "column";
     for (const [si, s] of g.series.entries()) {
       const group = svg("g", {
         "data-kind": g.kind,
@@ -347,6 +402,19 @@ export function cartesian({ chart, box, measure, root }: Surface) {
           const rect: Box = horizontal
             ? { x: b, y: a, width: len, height: barSize }
             : { x: a, y: b, width: barSize, height: len };
+          if (g.kind === "waterfall" && g.connectors && i > 0) {
+            const prev = stacks[gi][si][i - 1]!;
+            const y = pos(prev.to);
+            group.append(
+              svg("line", {
+                x1: coordinate(i - 1, s) + barSize / 2,
+                x2: a,
+                y1: y,
+                y2: y,
+                stroke: "#999",
+              }),
+            );
+          }
           const bar = svg("rect", { ...rect, fill, "data-value": p.value });
           bar.append(
             svg(

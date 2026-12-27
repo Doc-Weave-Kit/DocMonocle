@@ -1,3 +1,4 @@
+import { waterfall } from "./waterfall.js";
 import { type Xml, xml, yes, clamp } from "../../ooxml/src/index.js";
 import {
   type Preview,
@@ -99,6 +100,8 @@ export function readChart(
     if (bytes.length > limits.xml || !bytes.length) fail("large");
     const root = xml(bytes);
     if (root.name !== "chartSpace") fail("unsupported");
+    if (root.one("chartData"))
+      return waterfall(root, resolve, palette, date1904, budget);
     const chart = root.one("chart"),
       plot = chart?.one("plotArea");
     pivot = !!root.one("pivotSource") || !!chart?.one("pivotFmts");
@@ -192,6 +195,9 @@ export function readChart(
           name: text(ser, resolve) || "Series " + seriesCount,
           values,
           categories: cats,
+          levels: categories?.levels?.map((level) =>
+            indices.map((i) => level[i]),
+          ),
           x,
           format: data.format,
           color: stroke,

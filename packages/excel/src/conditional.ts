@@ -9,17 +9,18 @@ const unsupported = "Some conditional formatting rules are unsupported.";
 const incomplete =
   "Some conditional formatting needs data outside the preview.";
 const marker = new TextEncoder().encode("conditionalFormatting");
+export const sparkMarker = new TextEncoder().encode("sparklineGroup");
 // Avoid retaining raw numbers for large plain worksheets.
-export function hasRules(bytes?: Uint8Array) {
+export function hasRules(bytes?: Uint8Array, needle = marker) {
   if (!bytes) return false;
   for (
-    let i = bytes.indexOf(marker[0]);
+    let i = bytes.indexOf(needle[0]);
     i >= 0;
-    i = bytes.indexOf(marker[0], i + 1)
+    i = bytes.indexOf(needle[0], i + 1)
   ) {
     if (
-      bytes[i + 1] === marker[1] &&
-      marker.every((n, j) => bytes[i + j] === n)
+      bytes[i + 1] === needle[1] &&
+      needle.every((n, j) => bytes[i + j] === n)
     )
       return true;
   }

@@ -1,6 +1,14 @@
+import { drawShape } from "./shapes.js";
+import { sparkline } from "./spark.js";
 import type { chartLayer } from "../../charts/src/render.js";
 import { svg, wrapLines, type Axis } from "../../rendering/src/index.js";
-import { tableStyle, contains, fontCSS, type Choices } from "./layout.js";
+import {
+  richLines,
+  tableStyle,
+  contains,
+  fontCSS,
+  type Choices,
+} from "./layout.js";
 import {
   label,
   type Sheet,
@@ -130,22 +138,29 @@ function drawText(
   let text = cell.text;
   if (cell.numeric && !style.shrink && !angle && measure(text) > available)
     text = "#".repeat(Math.max(1, Math.floor(available / (measure("#") || 8))));
-  const lines =
-    angle === 255
+  const rich =
+    cell.runs && angle !== 255
+      ? richLines(cell.runs, f, z, style.wrap ? available : Infinity, s.measure)
+      : undefined;
+  const height = rich?.reduce((total, line) => total + line.height, 0);
+  const lines = rich
+    ? rich.map((line) => line.runs.map((run) => run.text).join(""))
+    : angle === 255
       ? Array.from(text)
       : style.wrap
         ? wrapLines(text, available, measure)
         : text.split(/\r?\n/);
+  const blockHeight = height ?? lines.length * lineHeight;
   const top =
     b.y +
     (style.vertical === "top"
       ? z
       : style.vertical === "center"
-        ? (b.height - lines.length * lineHeight) / 2
-        : b.height - lines.length * lineHeight - z);
+        ? (b.height - blockHeight) / 2
+        : b.height - blockHeight - z);
   const degrees = angle === 255 ? 0 : angle > 90 ? angle - 90 : -angle;
   let container: SVGElement = layer;
-  const rich = cell.runs && lines.length === 1;
+  let cursor = top;
   if (
     rich ||
     degrees ||
@@ -174,10 +189,13 @@ function drawText(
     [u ? "underline" : "", t ? "line-through" : ""].join(" ").trim() ||
     undefined;
   for (const [i, line] of lines.entries()) {
-    const base = top + size * 0.91 + i * lineHeight;
+    const dy = rich?.[i].height ?? lineHeight;
+    const base = cursor + (dy * 0.91) / 1.16;
+    cursor += dy;
     if (!degrees && (base < b.y - size || base > b.y + b.height + size))
       continue;
-    const shrink = style.shrink && measure(line) > available;
+    const shrink =
+      style.shrink && (rich?.[i].width ?? measure(line)) > available;
     const node = svg("text", {
       x,
       y: base,
@@ -194,11 +212,11 @@ function drawText(
     node.style.font = font;
     node.style.whiteSpace = "pre";
     if (rich)
-      for (const run of cell.runs!) {
+      for (const run of rich[i].runs) {
         const span = svg(
           "tspan",
           {
-            fill: run.font.color,
+            fill: cell.effect?.font?.color ?? run.font.color,
             "text-decoration": decoration(run.font.underline, run.font.strike),
           },
           run.text,
@@ -209,7 +227,13 @@ function drawText(
     else node.textContent = line;
     if (cell.formula)
       node.append(svg("title", {}, "No cached value: " + cell.formula));
-    if (cell.link) {
+    if (cell.jump) {
+      node.setAttribute("data-jump", JSON.stringify(cell.jump));
+      node.setAttribute("role", "link");
+      node.style.cursor = "pointer";
+      node.setAttribute("text-decoration", "underline");
+      group.append(node);
+    } else if (cell.link) {
       const link = svg("a", {
         href: cell.link,
         target: "_blank",
@@ -341,6 +365,18 @@ export function pane(
       );
     }
     const inset = effect?.icon ? decorationIcon(bg, b, effect.icon, z) : 0;
+    if (cell?.spark) sparkline(bg, cell.spark, b, z);
+    if (cell?.notes) {
+      const size = Math.min(9 * z, b.width, b.height);
+      const pin = svg("path", {
+        d: "M" + (w - size) + " " + t + "h" + size + "v" + size + "Z",
+        fill: cell.thread ? "#8043b0" : "#d02024",
+        "data-note": r + "," + c,
+        style: "cursor:pointer",
+      });
+      pin.append(svg("title", {}, cell.notes.join("\n\n")));
+      controls.append(pin);
+    }
     const sides: Record<string, number[]> = {
       left: [l, t, l, h],
       top: [l, t, w, t],
@@ -374,7 +410,19 @@ export function pane(
         !style.rotation &&
         (!style.align || ["left", "general"].includes(style.align))
       ) {
-        const needed = s.measure(cell.text, fontCSS(style.font, z)) + 5 * z;
+        const needed =
+          (cell.runs
+            ? cell.runs.reduce(
+                (w, run) =>
+                  w +
+                  s.measure(
+                    run.text,
+                    fontCSS({ ...style.font, ...run.font }, z),
+                  ),
+                0,
+              )
+            : s.measure(cell.text, fontCSS(style.font, z))) +
+          5 * z;
         for (let next = c + 1; clip.width < needed && next <= x.count; next++) {
           if (
             sheet.rows.get(r)?.get(next)?.text ||
@@ -455,6 +503,7 @@ export function pane(
         }),
       );
   }
+  for (const shape of sheet.shapes) drawShape(root, s, shape);
   if (s.selection) {
     const b = box(s, s.selection);
     if (intersects(bounds, b) && b.width && b.height)

@@ -1,3 +1,4 @@
+import { shape } from "./shapes.js";
 import {
   xml,
   relationships,
@@ -45,7 +46,7 @@ function placement(node: Xml): Anchor | undefined {
     height: (to ? val(to, "rowOff") : Number(ext?.a.cy)) / 9525,
   };
 }
-function references(
+export function references(
   sheets: Sheet[],
   owner: Sheet,
   raw: WeakMap<Cell, number>,
@@ -116,17 +117,22 @@ export function drawings(
         const chart = anchor.find("chart") ?? anchor.find("chartEx");
         const image = anchor.find("blip");
         const link = links.get(chart?.a["r:id"] ?? image?.a["r:embed"] ?? "");
-        if (chart) {
-          const preview =
-            link?.kind === "chartEx"
-              ? { issue: "unsupported" as const, pivot: false }
-              : readChart(
-                  !link || link.external ? undefined : parts.get(link.target),
-                  resolve,
-                  palette,
-                  date1904,
-                  budget,
-                );
+        const drawing = anchor.one("sp") ?? anchor.one("cxnSp");
+        if (drawing && !image) {
+          const item = shape(drawing, box, palette);
+          if (!item || sheet.shapes.length >= 2000) {
+            sheet.warnings.add("Some shapes could not be displayed.");
+            continue;
+          }
+          sheet.shapes.push(item);
+        } else if (chart) {
+          const preview = readChart(
+            !link || link.external ? undefined : parts.get(link.target),
+            resolve,
+            palette,
+            date1904,
+            budget,
+          );
           sheet.charts.push({ ...box, preview });
         } else if (link && !link.external && image) {
           const data = parts.get(link.target);

@@ -14,13 +14,13 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 
 ## P1 · After P0
 
-- [ ] P1.1 Sparklines, including line, column and win/loss.
-- [ ] P1.2 Waterfall charts.
-- [ ] P1.3 Comments and notes.
-- [ ] P1.4 Shapes, text boxes and arrows.
-- [ ] P1.5 Multi-level category axis layout.
-- [ ] P1.6 Internal workbook hyperlink navigation.
-- [ ] P1.7 Rich text layout, including wrapped mixed-font runs.
+- [x] P1.1 Sparklines, including line, column and win/loss.
+- [x] P1.2 Waterfall charts.
+- [x] P1.3 Comments and notes.
+- [x] P1.4 Shapes, text boxes and arrows.
+- [x] P1.5 Multi-level category axis layout.
+- [x] P1.6 Internal workbook hyperlink navigation.
+- [x] P1.7 Rich text layout, including wrapped mixed-font runs.
 - [ ] P1.8 Print and page break preview.
 
 ## Excel fidelity

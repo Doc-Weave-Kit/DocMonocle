@@ -1,5 +1,6 @@
 import { format } from "ssf";
 export type ChartKind =
+  | "waterfall"
   | "column"
   | "bar"
   | "line"
@@ -10,6 +11,7 @@ export type ChartKind =
 export type Stack = "plain" | "stacked" | "percent";
 export type Datum = number | null;
 export type Vector = {
+  levels?: string[][];
   values: (string | Datum)[];
   format?: string | number;
   hidden?: boolean[];
@@ -34,6 +36,7 @@ export interface Series {
   name: string;
   values: Datum[];
   categories: string[];
+  levels?: string[][];
   x?: Datum[];
   format?: string | number;
   color: string;
@@ -54,6 +57,8 @@ export interface Series {
   };
 }
 export interface Group {
+  totals?: Set<number>;
+  connectors?: boolean;
   kind: ChartKind;
   stack: Stack;
   series: Series[];

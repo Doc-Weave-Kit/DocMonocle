@@ -70,13 +70,19 @@ export function legend(surface: Surface) {
   if (!position) return;
   const vertical = ["l", "r", "tr"].includes(position);
   const entries = chart.groups.flatMap((g) =>
-    g.kind === "pie" || g.kind === "doughnut"
-      ? g.series[0].categories.map((name, i) => ({
+    g.kind === "waterfall"
+      ? ["Increase", "Decrease", "Total"].map((name, i) => ({
           name,
-          color: pointColor(chart, g.series[0], i),
+          color: chart.palette[i],
           kind: g.kind,
         }))
-      : g.series.map((s) => ({ name: s.name, color: s.color, kind: g.kind })),
+      : g.kind === "pie" || g.kind === "doughnut"
+        ? g.series[0].categories.map((name, i) => ({
+            name,
+            color: pointColor(chart, g.series[0], i),
+            kind: g.kind,
+          }))
+        : g.series.map((s) => ({ name: s.name, color: s.color, kind: g.kind })),
   );
   const itemWidths = entries.map(
     (e) => Math.ceil(measure(e.name, "12px Calibri, Arial, sans-serif")) + 30,

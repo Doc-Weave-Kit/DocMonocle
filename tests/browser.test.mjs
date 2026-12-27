@@ -1,3 +1,4 @@
+import { waterfallXml, levels } from "./charts.mjs";
 import { readFile } from "node:fs/promises";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { chromium } from "playwright";
@@ -163,6 +164,19 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.equal(await grid.locator("[data-icon]").count(), 0);
   await group("Expand columns 3-4").click();
   assert.equal(await grid.locator("[data-icon]").count(), 8);
+  await p.evaluate(() => viewer.current.excel.scrollToCell("A5"));
+  await grid.locator("[data-spark]").first().waitFor();
+  assert.equal(await grid.locator("[data-spark]").count(), 3);
+  await grid.locator("[data-shape]").first().waitFor();
+  await grid.locator("[data-note]").click({ position: { x: 7, y: 2 } });
+  await p
+    .locator("div")
+    .getByText(/Includes online sales/)
+    .filter({ visible: true })
+    .last()
+    .waitFor();
+  await grid.locator("[data-jump]").click();
+  await p.getByRole("tab", { name: "Summary", selected: true }).waitFor();
   await p.getByRole("tab", { name: "Charts", exact: true }).click();
   assert.equal(await grid.locator("[data-chart]").count(), 4);
   assert.equal(await grid.locator("[data-issue]").count(), 0);
@@ -180,6 +194,27 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   const mutated = unzipSync(await readFile("playground/sample.xlsx"));
   const a = "xl/charts/chart1.xml",
     b = "xl/charts/chart2.xml";
+  const extended = {
+    ...mutated,
+    [a]: strToU8(waterfallXml),
+    [b]: strToU8(levels(strFromU8(mutated[b]))),
+  };
+  const rel = "xl/drawings/_rels/drawing1.xml.rels";
+  extended[rel] = strToU8(
+    strFromU8(mutated[rel]).replace('/chart"', '/chartEx"'),
+  );
+  await p.route("**/extended.xlsx", (r) =>
+    r.fulfill({ body: Buffer.from(zipSync(extended)) }),
+  );
+  await p.evaluate(() =>
+    draw("/extended.xlsx", false, { initialSheet: "Charts" }),
+  );
+  await grid.locator('[data-kind="waterfall"]').waitFor();
+  assert.equal(await grid.locator('[data-kind="waterfall"] rect').count(), 4);
+  assert.deepEqual(
+    await grid.locator("[data-category-level]").allTextContents(),
+    ["Q1", "Q2"],
+  );
   mutated[a] = strToU8(
     strFromU8(mutated[a]).replaceAll("barChart", "radarChart"),
   );

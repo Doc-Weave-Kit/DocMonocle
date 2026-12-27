@@ -6,6 +6,18 @@ export interface Segment {
   fraction: number;
 }
 export function stack(group: Group, blank: string) {
+  if (group.kind === "waterfall") {
+    let running = 0;
+    return [
+      group.series[0].values.map((v, i) => {
+        if (v === null) fail("missing");
+        const from = group.totals?.has(i) ? 0 : running;
+        running = from + v;
+        if (!Number.isFinite(running)) fail("layout");
+        return { from, to: running, value: v, fraction: 0 };
+      }),
+    ];
+  }
   const up: number[] = [],
     down: number[] = [],
     total: number[] = [];

@@ -34,6 +34,10 @@ export interface Effect {
 }
 export interface Cell {
   effect?: Effect;
+  spark?: import("./extras.js").Spark;
+  notes?: string[];
+  thread?: boolean;
+  jump?: { sheet: string; area: Range };
   text: string;
   style: number;
   numeric?: boolean;
@@ -79,6 +83,7 @@ export interface Sheet {
   truncated: boolean;
   charts: (Anchor & { preview: Preview })[];
   chartSheet: boolean;
+  shapes: import("./shapes.js").Shape[];
   pictures: (Anchor & { data: Uint8Array; mime: string })[];
 }
 export interface Book {

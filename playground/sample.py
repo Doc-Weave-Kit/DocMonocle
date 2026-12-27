@@ -179,6 +179,14 @@ formats.conditional_format("D5:D12",dict(type="icon_set",icon_style="3_arrows"))
 alert=book.add_format(dict(bg_color="#FCE3E1",font_color="#952E20",bold=True))
 formats.conditional_format("E5:E12",dict(type="cell",criteria="<",value=0,format=alert))
 formats.conditional_format("F5:F12",dict(type="text",criteria="containing",value="Review",format=alert))
+formats.write_comment("B5","Includes online sales.",{"author":"Operations"})
+formats.write_url("A14","internal:Summary!A1",string="View summary")
+formats.set_row(14,46)
+formats.merge_range("A15:B15","",book.add_format({"text_wrap":True}))
+formats.write_rich_string("A15",book.add_format({"bold":True,"font_color":"#166A52","font_size":14}),"Outlook  ", "Weekly sales and change by territory",book.add_format({"text_wrap":True}))
+for col,kind,ref in [("C","line","B5:B12"),("D","column","C5:C12"),("E","win_loss","E5:E12")]:
+    formats.add_sparkline(col+"15",{"range":"Formats!"+ref,"type":kind,"negative_points":True,"series_color":"#16765D","negative_color":"#CC534F"})
+formats.insert_textbox("A17","Figures reflect the saved quarter.",{"width":315,"height":42,"fill":{"color":"#E5F2ED"},"line":{"color":"#16765D"},"font":{"color":"#143B36","size":11}})
 book.close()
 
 # Add a local pivot cache, table definition and chart binding to the saved report.

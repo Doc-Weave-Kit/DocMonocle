@@ -471,6 +471,25 @@ export function grid(
       if (e.button !== 0) return;
       const target = e.target as Element;
       if (sheet.chartSheet || target.closest("[data-chart]")) return;
+      const note = target.closest<SVGElement>("[data-note]");
+      if (note) {
+        const [r, c] = note.dataset.note!.split(",").map(Number);
+        const popup = menu(e);
+        popup.menu.style.cssText +=
+          ";width:280px;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;line-height:1.5;user-select:text";
+        popup.menu.textContent =
+          sheet.rows.get(r)?.get(c)?.notes?.join("\n\n") ?? "";
+        return;
+      }
+      const jump = target.closest<SVGElement>("[data-jump]");
+      if (jump) {
+        const { sheet: name, area } = JSON.parse(jump.dataset.jump!);
+        if (name !== sheet.name) selectSheet(name);
+        choose(area);
+        reveal(area.r, area.c, true);
+        scroll.focus({ preventScroll: true });
+        return;
+      }
       const group = target.closest<SVGElement>("[data-outline]");
       if (group) {
         const id = Number(group.dataset.outline);

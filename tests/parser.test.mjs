@@ -15,6 +15,7 @@ const result = await build({
 const {
   parse,
   tableStyle,
+  richLines,
   dimensions,
   visibility,
   Axis,
@@ -282,4 +283,63 @@ test("zoom rounds accumulated dimensions, preserves explicit widths and skips hi
     assert.equal(y.start(101), Math.round((40 + (98 * 15.25 * 4) / 3) * z));
     assert.equal(y.size(2), 0);
   }
+});
+test("notes, internal destinations, sparklines and mixed fonts", () => {
+  const s = sample.sheets.at(-1);
+  assert.match(s.rows.get(5).get(2).notes[0], /Operations\nIncludes/);
+  assert.equal(s.rows.get(14).get(1).jump.sheet, "Summary");
+  assert.deepEqual(
+    [3, 4, 5].map((c) => s.rows.get(15).get(c).spark.kind),
+    ["line", "column", "stacked"],
+  );
+  assert.deepEqual(
+    s.rows.get(15).get(3).spark.values,
+    [42, 55, 40, 87, 60, 29, 71, 97],
+  );
+  const lines = richLines(
+    [
+      { text: "ab", font: { bold: true } },
+      { text: "cd\nef", font: { size: 20 } },
+    ],
+    {},
+    1,
+    3,
+    (t) => t.length,
+  );
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0].runs[0].font.bold, true);
+  assert.ok(lines[1].height > lines[0].height);
+});
+import { waterfallXml, levels } from "./charts.mjs";
+test("waterfalls use cumulative deltas and saved totals, never interpolate missing data", () => {
+  const read = (xml) => changeChart(1, () => xml).sheets[2].charts[0].preview;
+  const chart = read(waterfallXml);
+  assert.deepEqual(
+    stack(chart.groups[0], "gap")[0].map(({ from, to }) => [from, to]),
+    [
+      [0, 80],
+      [80, 120],
+      [120, 100],
+      [0, 100],
+    ],
+  );
+  assert.equal(read(waterfallXml.replace(">40<", "><")).issue, "missing");
+  assert.equal(
+    read(waterfallXml.replace("waterfall", "funnel")).issue,
+    "unsupported",
+  );
+});
+test("nested category cache preserves sparse parents, and drawings keep shape geometry", () => {
+  const chart = changeChart(1, levels).sheets[2].charts[0].preview;
+  assert.deepEqual(chart.groups[0].series[0].levels[1], [
+    "Q1",
+    "Q1",
+    "Q1",
+    "Q2",
+    "Q2",
+    "Q2",
+  ]);
+  const s = sample.sheets.at(-1).shapes[0];
+  assert.equal(s.kind, "rect");
+  assert.match(s.text, /saved quarter/);
 });

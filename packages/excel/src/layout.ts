@@ -204,3 +204,54 @@ export function tableStyle(sheet: Sheet, r: number, c: number, style: Style) {
     edges: { ...edges, ...style.edges },
   };
 }
+
+// Preserve run boundaries across line breaks. Measure each run in its own font.
+export function richLines(
+  runs: import("./model.js").Run[],
+  font: Font,
+  z: number,
+  width: number,
+  measure: (s: string, font: string) => number,
+) {
+  type Line = { runs: typeof runs; width: number; height: number };
+  const fresh = (): Line => ({
+    runs: [],
+    width: 0,
+    height: (((font.size ?? 11) * 4) / 3) * z * 1.16,
+  });
+  const lines = [fresh()];
+  let line = lines[0];
+  function next() {
+    lines.push((line = fresh()));
+  }
+  for (const run of runs) {
+    const f = { ...font, ...run.font };
+    const css = fontCSS(f, z);
+    const add = (text: string, w: number) => {
+      if (line.width && line.width + w > width) next();
+      const last = line.runs.at(-1);
+      if (last && last.font === run.font) last.text += text;
+      else line.runs.push({ text, font: run.font });
+      line.width += w;
+      line.height = Math.max(
+        line.height,
+        (((f.size ?? 11) * 4) / 3) * z * 1.16,
+      );
+    };
+    for (const token of run.text.match(/\r\n|[\r\n]|[^\S\r\n]+|\S+/gu) ?? []) {
+      if (lines.length >= 512) return lines;
+      if (/[\r\n]/.test(token)) {
+        next();
+        continue;
+      }
+      const w = measure(token, css);
+      if (w <= width) add(token, w);
+      else
+        for (const ch of token) {
+          if (lines.length >= 512) return lines;
+          add(ch, measure(ch, css));
+        }
+    }
+  }
+  return lines;
+}
