@@ -16,10 +16,40 @@ const textOptions = {
   italic: false,
   lineSpacing: 4,     // extra CSS px between rendered lines
   wrap: true,        // default: automatic wrapping
-  showLineNumbers: false // default: hidden
+  lineNumbers: {
+    visible: false,      // default: hidden; true/false shorthand also supported
+    fontFamily: "monospace",
+    fontSize: 12,        // CSS px
+    color: "#999999",
+    bold: false,
+    italic: false,
+    textAlign: "right",  // left | center | right
+    paddingLeft: 12,
+    paddingRight: 10,
+    backgroundColor: "transparent",
+    minDigits: 3,
+    width: "auto",       // auto | fixed CSS px; includes padding and separator
+    startFrom: 1,
+    sticky: true,        // pinned on horizontal scroll
+    selectable: false,
+    separator: {
+      visible: true,
+      color: "#DDDDDD",
+      width: 1,
+      style: "solid",    // solid | dashed | dotted
+      gap: 12           // separator-to-text gap; retained when line is hidden
+    }
+  }
 };
 ```
 - [ ] Support runtime appearance changes without re-fetching or decoding the entire file. Validate values; preserve current logical line/scroll anchor where practical. Use horizontal scrolling when wrap is disabled; preserve whitespace, tabs, blank lines and original text, including trailing whitespace. Display line numbers for logical source lines (1-based), not visual wrapped fragments.
+- [ ] Replace the preliminary showLineNumbers flag with a typed boolean-or-object lineNumbers API (not yet shipped); omitted/false hides the gutter, true uses defaults with visible=true, and an object supports partial configuration with explicit visible override (object implies visible=true unless specified otherwise). Normalize once, validate finite nonnegative CSS dimensions, font sizes, safe colors, alignment, integer minDigits and safe integer startFrom. Keep all text and gutter styles independently configurable.
+- [ ] Build an internal reusable Gutter renderer, not a separate public component. Define paddingLeft as gutter leading space, paddingRight as space between number and separator, separator.width as stroke thickness, and separator.gap as trailing space to body text. Hiding only the separator removes its stroke width but preserves the configured gap; hiding the whole gutter removes its width, padding and gap. Draw a continuous separator across the visible preview rather than a separate border for each line. Keep outer viewer padding independent.
+- [ ] Display one number per logical source line, including blank lines, starting at startFrom; wrapped continuations have no number. Align numbers with the first text baseline, including differing font sizes/families; gutter must not determine body row height. Define clipping for oversized numbers so neighboring rows are never obscured.
+- [ ] Measure numeric glyph widths for the configured font (prefer tabular numerals when supported), reserve minDigits and grow automatic width only at digit-count transitions or relevant font/style changes, including late font load; account for custom startFrom. Fixed width must not grow; clip overflowing numbers without affecting text. Preserve logical scroll anchor when gutter width changes and invalidate wrapped-height caches only when effective text width or text metrics change.
+- [ ] Keep gutter pinned during horizontal scrolling by default; sticky=false permits it to scroll with text. Synchronize vertical positioning with the virtualized body, including partial rows, wrapped lines and segmented scrolling for very large files. Line numbers must be computed from logical indices without per-line storage; render only visible rows plus bounded overscan. When hidden, bypass gutter DOM, glyph measurements and rendering work entirely.
+- [ ] Exclude line numbers from ordinary text selection/copy by default; selectable=true explicitly enables selecting the number text. Preserve accessibility (decorative numbers hidden from assistive technology by default) and original text copy semantics for wrapped lines. Runtime gutter configuration must not restart source loading or invalidate unrelated decoding/index caches.
+- [ ] Extend the text demo and tests to cover boolean shorthand, independent styles, all alignments, zero padding/gap, separator visibility/color/width/styles, automatic digit growth (999 to 1000 and custom offsets), fixed width overflow, wrapping, baseline alignment, oversized number fonts, sticky horizontal scrolling, copy behavior, accessibility, runtime updates and the disabled fast path. Document default values and include simple/full examples in English and Chinese. Defer folding markers, diagnostics and search decorations; keep the internal gutter extensible without speculative public APIs.
 - [ ] Decode incrementally with TextDecoder (streaming mode and final flush), default UTF-8, BOM-aware UTF-8/UTF-16 and explicit encoding override; handle split multibyte characters, split CRLF, LF/CR, missing final newline and decoding errors. Never silently discard bytes.
 - [ ] Virtualize visible lines plus bounded overscan; support variable-height wrapped lines, measured-height caching and stable scroll anchoring. Limit DOM nodes and per-frame work. Handle extremely long lines by segmenting visible text without silently truncating source content; avoid pathological layout stalls.
 - [ ] Bound decoded-text caches, indexing memory and pending work; use sparse byte-offset checkpoints with decoder-safe boundaries for seekable inputs (Blob and verified HTTP byte ranges). Re-read evicted chunks on demand. Do not retain every decoded line or per-line DOM node in memory. For non-seekable streams, use bounded temporary storage when available or clearly disclose a limited history/preview policy; do not promise unlimited backward seeking without storage. Handle storage quota failures and range/encoding limitations.
