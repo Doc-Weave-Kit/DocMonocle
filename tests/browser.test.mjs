@@ -153,6 +153,11 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   await p.getByRole("tab", { name: "Formats" }).click();
   assert.equal(await grid.locator("[data-icon]").count(), 8);
   assert.equal(await grid.locator("[data-bar]").count(), 8);
+  await grid.locator('[data-col="2"]').click({ button: "right" });
+  await p.getByRole("button", { name: "Show page breaks" }).click();
+  assert.ok(await grid.locator("[data-breaks]").count());
+  await p.evaluate(() => viewer.current.excel.setPageBreaks(false));
+  assert.equal(await grid.locator("[data-breaks]").count(), 0);
   const group = (name) => grid.locator('[aria-label="' + name + '"]');
   await group("Collapse rows 7-8").click();
   await group("Collapse rows 5-11").click();

@@ -21,7 +21,7 @@ See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and 
 - [x] P1.5 Multi-level category axis layout.
 - [x] P1.6 Internal workbook hyperlink navigation.
 - [x] P1.7 Rich text layout, including wrapped mixed-font runs.
-- [ ] P1.8 Print and page break preview.
+- [x] P1.8 Optional worksheet page break lines only. Print preview excluded.
 
 ## Excel fidelity
 

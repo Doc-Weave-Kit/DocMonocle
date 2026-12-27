@@ -26,6 +26,12 @@ self.onmessage = ({ data }) => {
       if (!hasLargeFilter(sheet)) return;
       sheet.pictures = [];
       sheet.charts = [];
+      sheet.shapes = [];
+      sheet.groups = [];
+      sheet.regions = [];
+      sheet.groupedCols.clear();
+      sheet.hiddenCols.clear();
+      sheet.paper = undefined;
       sheet.merges = [];
       sheet.heights.clear();
       sheet.widths.clear();

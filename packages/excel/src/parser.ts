@@ -1,3 +1,4 @@
+import { paper } from "./pages.js";
 import { table } from "./tables.js";
 import { readOutline } from "./outline.js";
 import { conditional, hasRules } from "./conditional.js";
@@ -82,7 +83,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   const raw = new WeakMap<Cell, number>();
   const people = new Map<string, string>(),
     names = new Map<string, string>();
-  const persons = part("person");
+  const persons = part("person") ?? part("persons");
   if (persons)
     for (const person of xml(persons).children)
       people.set(person.a.id, person.a.displayName);
@@ -236,6 +237,13 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       if (values.size) sheet.rows.set(r, values);
       return true;
     });
+    const printArea = workbook
+      .one("definedNames")
+      ?.children.find(
+        (n) =>
+          n.a.name === "_xlnm.Print_Area" && Number(n.a.localSheetId) === index,
+      );
+    sheet.paper = paper(root, printArea?.text, sheet, limit);
     const groups = root.one("extLst")?.find("sparklineGroups");
     if (groups) sparks.set(sheet, groups);
     conditional(root, sheet, themeStyles, raw, limit);

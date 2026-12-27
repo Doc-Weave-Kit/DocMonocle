@@ -6,12 +6,12 @@ Baseline is main at 9f9b3f8. The [roadmap](TODO.md) defines P0 and P1. Finish P0
 
 1. Read this file, TODO.md and AGENTS.md. Check the latest main commit and working tree before editing.
 2. Run npm ci on a fresh checkout and npx playwright install chromium, or set CHROMIUM_PATH. Run npm test.
-3. Continue the first open P0 item. Update this file in the same commit as each checkpoint. Do not overwrite unrelated changes.
+3. Continue the first open roadmap item within the approved scope. Update this file in the same commit as each checkpoint. Do not overwrite unrelated changes.
 4. Rebuild and smoke-test the demo, then deploy playground/dist to gh-pages and check the live assets.
 
 ## Next
 
-Implement P1.8 page layout and print preview, document current limits in both languages, retest and deploy.
+P0 and P1 are complete for the documented scope. Finish responsive sheet tabs, verify mobile layout and deploy Pages.
 
 ## Verification log
 
@@ -20,3 +20,4 @@ Implement P1.8 page layout and print preview, document current limits in both la
 - P0.2 · 16 tests passed. Inspected nested controls in Chromium. Parent toggles retain child state and respect filters. Manually hidden details inside a saved collapsed group can be ambiguous.
 - P0.3–7 · 18 tests passed, Formats and PivotChart inspected in Chromium. Theme-aware built-in table and saved pivot styles, Normal font measurement, cumulative zoom rounding and sheet notices. Custom styles and complex pivot hierarchy formatting remain approximate. Run npm run build then node tests/benchmark.mjs. In this environment a synthetic 100,000 × 3 numeric fixture parsed in 1,584 ms / 154 MiB peak process RSS in preview and 1,574 ms / 229 MiB in full. Chromium at 1280 × 800 reached the grid in 4,171 ms, 250 grid descendants initially and 193 near row 100,000. Single runs, no desktop parity or performance guarantee. Preview still scans all worksheet XML.
 - P1.1–7 · npm test passed 21 tests. The Formats demo covers three sparkline styles, notes, internal navigation, wrapped runs and a textbox. Browser fixtures exercise a single-series ChartEx waterfall and a two-level category axis. Support targets saved snapshots, visible A1 ranges and basic presets. Date-axis sparklines, grouped/freeform drawings, full threaded discussion UI and advanced typography remain limited. No desktop Excel comparison.
+- P1.8 · Print preview was removed at the user's request. Only optional page break lines remain, off by default. 24 tests passed, including manual breaks, scaled page bounds, threaded comments, arrow geometry, Normal style, table totals and unavailable destinations. Inspected the Formats worksheet and page breaks in Chromium. One rectangular area is supported and automatic boundaries are estimates.

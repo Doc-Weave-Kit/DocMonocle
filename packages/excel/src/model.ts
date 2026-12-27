@@ -60,6 +60,7 @@ export type Filter = Range & {
 };
 export interface Sheet {
   name: string;
+  paper?: import("./pages.js").Paper;
   warnings: Set<string>;
   regions: import("./tables.js").Region[];
   groups: import("./outline.js").Group[];
@@ -98,6 +99,7 @@ export interface ParseOptions {
   formulaFallback?: "formula" | "blank" | "warning";
 }
 export interface ExcelOptions extends ParseOptions {
+  showPageBreaks?: boolean;
   initialSheet?: string | number;
   showSheetTabs?: boolean;
   showRowHeaders?: boolean;

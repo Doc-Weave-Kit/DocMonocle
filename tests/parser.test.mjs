@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { zipSync, unzipSync, strFromU8, strToU8 } from "fflate";
 const result = await build({
   stdin: {
-    contents: `export * from './packages/excel/src/outline';export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'; export * from './packages/charts/src/scale'`,
+    contents: `export * from './packages/excel/src/pages';export * from './packages/excel/src/outline';export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'; export * from './packages/charts/src/scale'`,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -15,6 +15,7 @@ const result = await build({
 const {
   parse,
   tableStyle,
+  paginate,
   richLines,
   dimensions,
   visibility,
@@ -342,4 +343,63 @@ test("nested category cache preserves sparse parents, and drawings keep shape ge
   const s = sample.sheets.at(-1).shapes[0];
   assert.equal(s.kind, "rect");
   assert.match(s.text, /saved quarter/);
+});
+test("pagination uses saved print bounds, orientation, manual breaks and fit settings", () => {
+  const s = structuredClone(sample.sheets.at(-1));
+  assert.equal(s.paper.width, 1123);
+  assert.equal(s.paper.area.endR, 18);
+  for (const z of [1, 1.5]) {
+    const scene = {
+      ...dimensions(s, z, 7, new Set(), new Uint8Array(50)),
+      sheet: s,
+      z,
+    };
+    const p = paginate(scene);
+    assert.equal(p.rows.length, 2);
+    assert.equal(p.rows[0].end, scene.y.start(14));
+    assert.ok(p.rows[0].manual);
+    s.paper.fit = [1, 1];
+    assert.equal(paginate(scene).count, 1);
+    s.paper.fit = undefined;
+  }
+});
+test("threaded messages replace legacy fallbacks, and block arrow anchors keep their direction", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  function replace(key, fn) {
+    parts[key] = strToU8(fn(strFromU8(parts[key])));
+  }
+  replace("xl/worksheets/_rels/sheet8.xml.rels", (xml) =>
+    xml.replace(
+      "</Relationships>",
+      '<Relationship Id="rIdThread" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment1.xml"/></Relationships>',
+    ),
+  );
+  parts["xl/threadedComments/threadedComment1.xml"] = strToU8(
+    '<ThreadedComments><ThreadedComment ref="B5" personId="1"><text>First</text></ThreadedComment><ThreadedComment ref="B5" personId="2"><text>Reply</text></ThreadedComment></ThreadedComments>',
+  );
+  replace("xl/drawings/drawing4.xml", (xml) =>
+    xml.replace('prst="rect"', 'prst="leftArrow"'),
+  );
+  const s = parse(zipSync(parts).buffer).sheets.at(-1);
+  assert.deepEqual(s.rows.get(5).get(2).notes, ["First", "Reply"]);
+  assert.equal(s.shapes[0].kind, "leftArrow");
+});
+test("normal font, table totals and hidden destinations are independent of display text", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  function replace(key, a, b) {
+    parts[key] = strToU8(strFromU8(parts[key]).replace(a, b));
+  }
+  replace("xl/styles.xml", /(<cellStyleXfs.*?fontId=")0"/, '$11"');
+  replace("xl/tables/table1.xml", 'totalsRowShown="0"', 'totalsRowCount="1"');
+  replace(
+    "xl/worksheets/sheet8.xml",
+    'location="Summary!A1"',
+    'location="Lookup!A1"',
+  );
+  const book = parse(zipSync(parts).buffer);
+  const s = book.sheets.at(-1);
+  assert.notDeepEqual(book.normalFont, book.styles[0].font);
+  assert.equal(s.regions[0].specials.get(12), "totalRow");
+  assert.equal(s.rows.get(14).get(1).jump, undefined);
+  assert.ok([...s.warnings].some((w) => w.includes("internal links")));
 });

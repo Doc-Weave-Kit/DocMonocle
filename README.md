@@ -91,9 +91,19 @@ viewer.destroy()
 
 The core needs an empty, sized container. By default the bundle creates a Blob worker. For restrictive CSPs, serve the packaged `dist/worker.js` on your origin and pass `workerUrl="/worker.js"`. Embedded pictures use blob URLs.
 
+## Worksheet details
+
+Open **Formats** to toggle nested outlines, click the B5 corner marker for a note, or follow A14 to the summary. Row 15 demonstrates mixed fonts and line, column and win/loss sparklines. Click the notice beside the tabs for preview limitations.
+
+- Right-click a column heading and choose **Show page breaks**, set `excel={{ showPageBreaks: true }}` or call `ref.current.excel.setPageBreaks(true)`. Off by default. Automatic boundaries use common paper sizes, margins, orientation, scaling and a single rectangular area. Printer metrics and repeating titles can change the result.
+- Conditional formats use numeric comparisons, text tests, color scales, classic bars, selected icon sets, priority and stop rules. Formula conditions and newer bar extensions are unsupported.
+- Built-in table and saved pivot styles use theme colors, headers, bands and totals. Complex subtotals and manual overrides may differ. Presets adapted from [Apache POI 5.4.1](licenses/poi.txt).
+- Internal links support visible A1 ranges and simple global names. Notes and threaded comments are read-only. Mixed-font wrapping, text boxes, shapes and arrows are approximate. Freeform groups and date-axis sparklines are unsupported.
+- Run `npm run build` then `node tests/benchmark.mjs` for the synthetic 100,000-row parser and browser benchmark.
+
 ## Chart preview
 
-Try **Charts**, **Trends** and **PivotChart** in the live demo. The nine SVG charts include 2D clustered, stacked and 100% stacked columns and bars, line, area, pie, doughnut, XY scatter and a column/line combination with two value axes. The same renderer supports saved PivotChart series. A dedicated chart sheet uses the preview area.
+Try **Charts**, **Trends** and **PivotChart** in the live demo. The nine SVG charts include 2D clustered, stacked and 100% stacked columns and bars, line, area, pie, doughnut, XY scatter and a column/line combination with two value axes. The same renderer supports saved PivotChart series, multi-level category labels and single-series ChartEx waterfalls with saved totals. A dedicated chart sheet uses the preview area.
 
 DocMonocle prefers the workbook’s saved chart cache. If absent, it can read simple horizontal or vertical A1 ranges on loaded sheets using raw cell values. It never recomputes a pivot cache, fetches external sources or rewrites charts in response to temporary worksheet filters. Pivot field controls and slicers are not interactive. Excel’s automatic layout, theme variants, typography, multi-level labels and marker shapes can differ.
 
@@ -103,7 +113,7 @@ Unsupported types, unsupported layouts (including trendlines and logarithmic axe
 
 - Visible worksheets, hidden rows and columns, frozen panes, merged cells, solid fills, common borders, fonts, rich text, alignment, explicit dimensions, wrapping, common numeric and date formats, external HTTP(S)/mailto links and basic embedded PNG/JPEG anchors are supported. Text layout, rotation, tint, conflicting borders and merged content are approximate. No Excel pixel-parity claim.
 - Value filters use formatted text. Advanced saved conditions are read-only. Saved hidden flags cannot always distinguish manually hidden rows from filtered ones. A preview label indicates when filtering and copying cover only loaded rows. Hidden content is not an access control.
-- Formulas use saved values. No recalculation, including after filtering. No editing, conditional formatting engine, macros, encrypted files, XLS or XLSB. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
+- Formulas use saved values. No recalculation, including after filtering. No editing, formula evaluation, macros, encrypted files, XLS or XLSB. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
 - Limits include 64 MiB input, 256 MiB expanded selected parts, 500,000 retained row records, 1,000,000 cells across visible sheets and 1,000,000 cells per copy. XML complexity limits also apply. The worker scans XML beyond the preview cap to find metadata. Virtualization limits DOM size, not total memory usage.
 
 ## Tests

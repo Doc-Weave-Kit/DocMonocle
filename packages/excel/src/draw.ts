@@ -503,7 +503,23 @@ export function pane(
         }),
       );
   }
-  for (const shape of sheet.shapes) drawShape(root, s, shape);
+  for (const shape of sheet.shapes) {
+    const px = x.start(shape.c) + shape.x * z,
+      py = y.start(shape.r) + shape.y * z;
+    const width = (shape.endC ? x.start(shape.endC) - px : 0) + shape.width * z;
+    const height =
+      (shape.endR ? y.start(shape.endR) - py : 0) + shape.height * z;
+    const radius = Math.hypot(width, height) / 2 + 10 * z;
+    if (
+      intersects(bounds, {
+        x: px + width / 2 - radius,
+        y: py + height / 2 - radius,
+        width: radius * 2,
+        height: radius * 2,
+      })
+    )
+      drawShape(root, s, shape);
+  }
   if (s.selection) {
     const b = box(s, s.selection);
     if (intersects(bounds, b) && b.width && b.height)

@@ -1,3 +1,4 @@
+import { paginate, breaks, type Pages } from "./pages.js";
 import { visibility } from "./outline.js";
 import { chartLayer } from "../../charts/src/render.js";
 import { svg, measureText } from "../../rendering/src/index.js";
@@ -124,6 +125,7 @@ export function grid(
   function fresh(sheet: Book["sheets"][number]) {
     return {
       revision: 0,
+      showBreaks: opt.showPageBreaks ?? false,
       mask: hiddenMask(sheet, [], new Set()),
       hidden: new Set(
         [...sheet.hiddenCols].filter((c) => !sheet.groupedCols.has(c)),
@@ -153,6 +155,12 @@ export function grid(
     sy = 1,
     raf = 0,
     scene: Scene;
+  let pages: Pages;
+  function setPageBreaks(show: boolean) {
+    if (sheet.chartSheet) return;
+    state.showBreaks = show;
+    layout();
+  }
   let closeMenu: (() => void) | undefined;
   function render() {
     if (signal.aborted || !scene) return;
@@ -193,8 +201,10 @@ export function grid(
         [T + fy, top + fy, H - T - fy],
       ];
     for (const [x, ox, width] of columns) {
-      for (const [y, oy, height] of rows)
+      for (const [y, oy, height] of rows) {
         pane(scene, target, { x, y, width, height }, ox, oy);
+        if (pages) breaks(target, pages, { x, y, width, height }, ox, oy);
+      }
       headers(
         target,
         scene.x,
@@ -355,6 +365,7 @@ export function grid(
       grid:
         typeof opt.showGridlines === "boolean" ? opt.showGridlines : sheet.grid,
     };
+    pages = state.showBreaks && !sheet.chartSheet ? paginate(scene) : undefined;
     space.style.width = sheet.chartSheet
       ? "100%"
       : "max(100%, " + Math.min(8000000, x.total + L) + "px)";
@@ -651,6 +662,9 @@ export function grid(
         item("Unhide all columns", () => unhide());
       if (opt.enableFilters !== false && sheet.filters.length)
         item("Clear filters", clearFilters);
+      item(state.showBreaks ? "Hide page breaks" : "Show page breaks", () =>
+        setPageBreaks(!state.showBreaks),
+      );
       item("Reset view", resetView);
     },
     { signal },
@@ -754,6 +768,7 @@ export function grid(
   return {
     destroy,
     setZoom,
+    setPageBreaks,
     selectSheet,
     clearFilters,
     resetView,
