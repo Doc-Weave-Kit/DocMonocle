@@ -4,6 +4,10 @@
 
 浏览器端只读 XLSX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。组件只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
 
+**还原目标**　Excel 和未来的 Word、PowerPoint 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。未来的 PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
+
+[下载 10 份 Excel 验收样例及清单](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [逐项核对说明](tests/fixtures/README.md)
+
 ![示例工作簿](docs/preview.png)
 
 演示页默认打开示例工作簿。点击 **Open .xlsx** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。

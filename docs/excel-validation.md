@@ -1,5 +1,11 @@
 # Excel validation
 
+## Manual review
+
+Open the same saved workbook in Excel and the [demo](https://doc-weave-kit.github.io/DocMonocle/). The [workbook folder and checklist](../tests/fixtures/README.md) cover the expected values, sheet state, labels, charts and fallback messages. [Download the review set](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip).
+
+Apply the [preview goals](architecture.md#preview-goals). An extra line break is acceptable when the complete text is readable and associated with the correct cell. A missing minus sign or a legend labeling the wrong series fails review even if the pictures look nearly identical.
+
 ## Compatibility and performance
 
 The committed small XLSX fixtures came from [SheetWeave 3e86e79](https://github.com/Doc-Weave-Kit/SheetWeave/tree/3e86e79e906063c1867dbd665a515d523f93fd87). ThemeReport produced sheetweave-theme.xlsx from target/design.xlsx. SheetWeaveFixture produced sheetweave-pages.xlsx with 20 records per worksheet. The automated suite checks headings, merged cells, styled decimals, hidden columns, freeze panes, filters and visiting pages out of order.
@@ -47,9 +53,9 @@ Used the [XlsxWriter examples and published images](https://github.com/jmcnamara
 | format_font_text_wrap | Four lines in A1 and three in A3 | Four and three lines, 71 and 53 px high. Open Sans fallback breaks the first line after one word instead of two |
 | chart_column1 | Two blue series, six categories, vertical ticks 0 through 80 in tens | 12 bars, same categories and ticks after calibration. Palette, font weight, plot margins and legend spacing remain approximate |
 
-The additional clipping cases in wrap.xlsx check a filled neighbor and a fixed-height row. Desktop comparisons for those cases remain open. The browser uses a 7 px maximum digit width for regular Calibri 11 and measures other Normal fonts. Wrapped rows without a saved height are estimated as they enter the viewport. Merged or rotated content does not trigger automatic height changes.
+The additional clipping cases in wrap.xlsx check a filled neighbor and a fixed-height row. The browser uses a 7 px maximum digit width for regular Calibri 11 and measures other Normal fonts. Wrapped rows without a saved height are estimated as they enter the viewport. Merged or rotated content does not trigger automatic height changes.
 
-### Repeat the comparison
+### Optional screenshot diagnostics
 
 From the DocMonocle root, set XW to the absolute XlsxWriter checkout at the linked revision. Use a clean local folder for captures.
 
@@ -60,10 +66,10 @@ npm run build
 node tests/capture.mjs /tmp/dm-validation
 ```
 
-For the remaining matched desktop check, use the same four trusted workbooks on Windows with Excel, Calibri installed, 100% display scaling and a visible interactive desktop. Run the browser capture there, then run the following command in PowerShell.
+To investigate geometry differences, use the same four trusted workbooks on Windows with Excel, Calibri installed, 100% display scaling and a visible interactive desktop. Run the browser capture there, then run the following command in PowerShell.
 
 ```powershell
 ./tests/capture-excel.ps1 -Folder C:\dm-validation
 ```
 
-This optional script is unverified on Windows. It opens only the named workbooks read-only, disables macros and link updates, captures Excel windows and writes geometry.csv. Keep screenshots local because window chrome can include account information. Check for blank captures, review deltas against browser.json, and compare clipping, wrapping, frozen panes, merged borders and chart layout before accepting a desktop baseline.
+This optional script is unverified on Windows. It opens only the named workbooks read-only, disables macros and link updates, captures Excel windows and writes geometry.csv. Keep screenshots local because window chrome can include account information. Check for blank captures and use browser.json to investigate clipping, wrapping, frozen panes, merged borders and chart layout.

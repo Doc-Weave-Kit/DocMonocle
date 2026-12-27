@@ -1,5 +1,7 @@
 # DocMonocle development
 
+- Apply the preview goals in docs/architecture.md. Review Office content and key visual relationships for correctness. Aim for exact PDF pages except for unavoidable font substitution.
+- Track open work in TODO.md and active work in PROGRESS.md. Remove completed entries from both. Keep durable validation evidence in docs/.
 - Keep framework code in adapters. Preserve the read-only source and sheet-local view state.
 - Follow docs/architecture.md for plugin boundaries. Keep file parsing off the UI thread.
 - Run npm ci and npx playwright install chromium on a fresh checkout, then npm test. Use CHROMIUM_PATH for an existing browser.

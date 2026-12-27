@@ -4,6 +4,10 @@
 
 Read-only XLSX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The preview component has no ribbon, formula bar, search box or editing tools.
 
+**Preview goals.** Excel and the planned Word and PowerPoint viewers prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The planned PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
+
+[Download ten Excel review workbooks](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [Manual checklist in Chinese](tests/fixtures/README.md)
+
 ![DocMonocle playground showing a workbook with frozen headers, value filters and two visible sheets](docs/preview.png)
 
 The demo opens a sample workbook. Use **Open .xlsx** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.

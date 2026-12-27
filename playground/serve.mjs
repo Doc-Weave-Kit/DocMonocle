@@ -8,6 +8,7 @@ export function server(base = "/") {
       "/": "index.html",
       "/app.js": "app.js",
       "/sample.xlsx": "sample.xlsx",
+      "/excel-review.zip": "excel-review.zip",
     }["/" + req.url.slice(base.length)];
     if (!file) {
       res.writeHead(404).end();

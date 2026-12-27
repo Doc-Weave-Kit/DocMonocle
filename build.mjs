@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { zipSync } from "fflate";
 import { copyFile, rm, writeFile, readFile } from "node:fs/promises";
 const base = { bundle: true, target: "es2022", legalComments: "inline" };
 const worker = await build({
@@ -63,3 +64,26 @@ await writeFile(
 );
 await copyFile("LICENSE", "playground/dist/LICENSE.txt");
 await writeFile("playground/dist/.nojekyll", "");
+
+// Publish only reviewed fixtures. Local workbooks may contain private data.
+const review = { "LICENSE.txt": await readFile("LICENSE") };
+for (const file of [
+  "README.md",
+  "LICENSE-XlsxWriter.txt",
+  "sample.xlsx",
+  "sheetweave-theme.xlsx",
+  "sheetweave-pages.xlsx",
+  "autofilter02.xlsx",
+  "outline02.xlsx",
+  "panes.xlsx",
+  "merge1.xlsx",
+  "wrap.xlsx",
+  "chart_column.xlsx",
+  "chart_stock01.xlsx",
+]) {
+  review[file] = await readFile("tests/fixtures/" + file);
+}
+await writeFile(
+  "playground/dist/excel-review.zip",
+  zipSync({ "excel-review": review }, { mtime: new Date(2000, 0, 1) }),
+);
