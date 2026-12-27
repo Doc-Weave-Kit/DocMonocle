@@ -1,5 +1,28 @@
 # Roadmap
 
+See [PROGRESS.md](PROGRESS.md) for checkpoints, test evidence, known limits and resumption steps. Preserve the saved state. Warn when preview fidelity cannot be guaranteed.
+
+## P0 · Excel preview
+
+- [ ] P0.1 Conditional formatting. Comparisons, text rules, color scales, data bars, icon sets, priority and stopIfTrue.
+- [ ] P0.2 Row and column outlines. Saved state, nested groups, expand and collapse without breaking filters.
+- [ ] P0.3 Excel Tables. Built-in styles, headers, banding, totals, emphasized columns.
+- [ ] P0.4 PivotTables. Saved report ranges, header and total styles, row and column bands. No refresh.
+- [ ] P0.5 Font and dimension calibration. Normal style, point and pixel rounding, explicit and default geometry, zoom checks.
+- [ ] P0.6 Large-file performance and memory. Reproducible fixtures, timing, memory and DOM measurements.
+- [ ] P0.7 Consistent English fallback notices for unsupported content, incomplete ranges and resource limits.
+
+## P1 · After P0
+
+- [ ] P1.1 Sparklines, including line, column and win/loss.
+- [ ] P1.2 Waterfall charts.
+- [ ] P1.3 Comments and notes.
+- [ ] P1.4 Shapes, text boxes and arrows.
+- [ ] P1.5 Multi-level category axis layout.
+- [ ] P1.6 Internal workbook hyperlink navigation.
+- [ ] P1.7 Rich text layout, including wrapped mixed-font runs.
+- [ ] P1.8 Print and page break preview.
+
 ## Excel fidelity
 
 - [ ] Compare chart geometry and labels against desktop Excel reference images. Extend date axes, multi-level category labels, custom themes and trendlines.
