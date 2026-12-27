@@ -10,6 +10,22 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 - [ ] Evaluate a paged row store and viewport recycling for large workbooks.
 - [ ] Improve screen reader navigation.
 
+## Excel formula hyperlinks
+
+Resolve the following four `HYPERLINK` forms without a general formula evaluator. Reuse the existing external link checks and internal navigation. Preserve the saved display text and leave unsupported or unresolved targets non-clickable.
+
+- [ ] Literal URL and label, e.g. `=HYPERLINK("https://example.com","详情")`. Verify with a SheetWeave formula link.
+- [ ] Workbook destination, e.g. `=HYPERLINK("#Sheet2!A10","跳转")`. Test a destination on a deferred sheet.
+- [ ] Target and label from cell references, e.g. `=HYPERLINK(A2,B2)`.
+- [ ] Simple concatenation of text and cell references, e.g. `=HYPERLINK("https://example.com/"&A2,"详情")`.
+
+## CSV and TSV preview
+
+- [ ] Accept CSV and TSV in the React component and demo. Parse in the worker and reuse the grid, keyboard navigation, selection and copy behavior.
+- [ ] Support comma and tab delimiters, automatic detection and explicit overrides. Handle quoted delimiters, escaped quotes, embedded newlines and trailing empty fields. Support UTF-8 with or without a BOM and selectable GBK and GB18030 decoding.
+- [ ] Preserve fields as text by default, including leading zeros, long identifiers, date-like strings and formula-like text. Never evaluate CSV or TSV content as formulas.
+- [ ] Offer optional headers, frozen headers, filters, automatic column widths and a row limit. Clearly indicate when the preview is truncated.
+
 ## XLSB preview
 
 Decode binary workbook records in the worker and feed the existing Book, Sheet and Cell models. Share the SVG grid, navigation, selection and copy behavior with XLSX.
