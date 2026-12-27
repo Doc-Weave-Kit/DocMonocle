@@ -430,5 +430,25 @@ test("Pages demo loads from a project path and opens local files without uploads
   );
   await page.setViewportSize({ width: 1440, height: 800 });
   assert.equal(await last.evaluate((el) => el.offsetWidth), 200);
+  const local = page.locator('input[type="file"]');
+  await local.setInputFiles({
+    name: "notes.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(
+      '# Summary\n\n- [x] Done\n\n| A | B |\n|---|---|\n|1|2|\n\n[Good](https://example.com) [Unsafe](javascript:alert(1)) ![External](https://example.org/image.png)\n\n<img src="https://example.org/bad" onerror="alert(1)">',
+    ),
+  });
+  await page.getByRole("heading", { name: "Summary" }).waitFor();
+  assert.equal(await page.locator("article td").count(), 2);
+  assert.equal(await page.locator("article a").count(), 1);
+  assert.equal(await page.locator("article img").count(), 0);
+  assert.equal(await page.locator("article input").isChecked(), true);
+  await local.setInputFiles({
+    name: "data.tsv",
+    mimeType: "text/plain",
+    buffer: Buffer.from("ID\tDescription\n0012\t=1+1"),
+  });
+  await page.getByRole("grid").getByText("0012", { exact: true }).waitFor();
+  assert.equal(await page.locator("article").count(), 0);
   assert.deepEqual(network, before);
 });

@@ -2,7 +2,7 @@
 
 [**在线演示 ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [English](README.md) · [架构设计](docs/architecture.md) · [后续计划](TODO.md)
 
-浏览器端只读 XLSX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。组件只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
+浏览器端只读 XLSX、XLSB、CSV、TSV 和 Markdown 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。组件只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
 
 **还原目标**　Excel 和未来的 Word、PowerPoint 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。未来的 PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
 
@@ -107,3 +107,8 @@ export function Preview({ file }: { file?: Source }) {
 ## XLSB
 
 可传入 File、URL，或使用 `type="xlsb"`。Worker 按需读取 BIFF12 记录，与 XLSX 共用表格、样式、筛选、绘图、图表缓存及导航。支持常用格式、公式缓存、富文本、合并、分组、链接、已保存的透视表单元格、简单数值条件格式、色阶、数据条、部分图标集和区域引用迷你图。二进制批注、任意条件公式、自定义透视布局及日期轴迷你图尚不完整。不刷新数据，不执行宏。详见[验证记录](docs/validation.md)。
+
+
+## Markdown
+
+通过 **Open file** 打开本地 .md 或 .markdown 文件，也可使用 `<DocMonocle source={bytes} type="md" onMarkdownReady={view => console.log(view.article)} />`。原生插件为 `@docmonocle/react/markdown` 导出的 `markdown()`。组件 ref 分别提供 `markdown` 和 `excel`。独立 Worker 通过 Marked 解析 GFM 表格、任务列表等。原始 HTML 以文本显示，图片只显示替代文字，仅允许点击 HTTP(S) 和 mailto 链接。支持 2 MiB 以内的 UTF-8 文件。若 CSP 限制 Blob Worker，可自行托管 `markdown-worker.js`，通过 `markdownWorkerUrl` 指定地址，原生插件使用 `workerUrl`。

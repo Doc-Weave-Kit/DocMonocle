@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Read-only SVG spreadsheet preview with a framework-independent TypeScript viewer",
+  "description": "Read-only XLSX, XLSB, CSV, TSV and Markdown preview for browsers",
   "files": [
     "dist",
     "README.zh-CN.md",
@@ -22,7 +22,12 @@
       "types": "./dist/excel/src/index.d.ts",
       "import": "./dist/excel.js"
     },
-    "./worker.js": "./dist/worker.js"
+    "./worker.js": "./dist/worker.js",
+    "./markdown": {
+      "types": "./dist/markdown/src/index.d.ts",
+      "import": "./dist/markdown.js"
+    },
+    "./markdown-worker.js": "./dist/markdown-worker.js"
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node build.mjs",
@@ -35,17 +40,18 @@
   },
   "dependencies": {
     "fflate": "0.8.2",
+    "marked": "15.0.12",
     "saxes": "6.0.0",
     "ssf": "0.11.2"
   },
   "devDependencies": {
     "@types/react": "19.1.8",
+    "esbuild": "0.25.8",
+    "playwright": "1.55.1",
+    "prettier": "3.6.2",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "typescript": "5.8.3",
-    "esbuild": "0.25.8",
-    "prettier": "3.6.2",
-    "playwright": "1.55.1"
+    "typescript": "5.8.3"
   },
   "repository": {
     "type": "git",

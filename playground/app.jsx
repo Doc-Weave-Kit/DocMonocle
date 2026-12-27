@@ -41,7 +41,7 @@ function App() {
           Open file
           <input
             type="file"
-            accept=".xlsx,.xlsb,.csv,.tsv"
+            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown"
             onChange={(e) => {
               const file = e.target.files[0];
               if (file) open(file);

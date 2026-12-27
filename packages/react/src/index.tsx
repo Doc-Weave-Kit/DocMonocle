@@ -1,3 +1,4 @@
+import { markdown, type MarkdownView } from "../../markdown/src/index.js";
 import {
   forwardRef,
   useEffect,
@@ -13,14 +14,17 @@ import {
   type ExcelView,
   type ExcelOptions,
 } from "../../excel/src/index.js";
-export type { Source, Phase, ExcelView, ExcelOptions };
+export type { Source, Phase, ExcelView, ExcelOptions, MarkdownView };
 export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
+  readonly markdown?: MarkdownView;
   readonly excel?: ExcelView;
 }
 export interface DocMonocleProps {
   source?: Source | null;
-  type?: ExcelOptions["format"];
+  type?: ExcelOptions["format"] | "md" | "markdown";
+  markdownWorkerUrl?: string;
+  onMarkdownReady?: (view: MarkdownView) => void;
   excel?: ExcelOptions;
   zoom?: number;
   fonts?: Record<string, string>;
@@ -77,9 +81,14 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
     const host = useRef<HTMLDivElement>(null),
       latest = useRef(props);
     const viewer = useRef<
-      ReturnType<typeof createViewer<ExcelView>> | undefined
+      ReturnType<typeof createViewer<ExcelView | MarkdownView>> | undefined
     >(undefined);
-    const config = JSON.stringify([props.excel, props.fonts, props.workerUrl]);
+    const config = JSON.stringify([
+      props.excel,
+      props.fonts,
+      props.workerUrl,
+      props.markdownWorkerUrl,
+    ]);
     const [done, setDone] = useState<{
       source: Source;
       config: string;
@@ -101,7 +110,12 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       () => ({
         setZoom: (z) => viewer.current?.setZoom(z),
         get excel() {
-          return viewer.current?.document;
+          const doc = viewer.current?.document;
+          return doc && "selectSheet" in doc ? doc : undefined;
+        },
+        get markdown() {
+          const doc = viewer.current?.document;
+          return doc && "article" in doc ? doc : undefined;
         },
       }),
       [],
@@ -111,7 +125,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       if (source == null || source === "") return;
       let live = true;
       const p = latest.current;
-      const instance = createViewer(host.current!, {
+      const instance = createViewer<ExcelView | MarkdownView>(host.current!, {
         zoom: p.zoom,
         plugins: [
           excel({
@@ -122,6 +136,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
             onSheetChange: (name, index) =>
               latest.current.onSheetChange?.(name, index),
           }),
+          markdown({ workerUrl: p.markdownWorkerUrl }),
         ],
         onProgress: (phase) => {
           if (live) latest.current.onProgress?.(phase);
@@ -132,7 +147,8 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
         (view) => {
           if (!live) return;
           setDone({ source, config, type });
-          latest.current.onReady?.(view);
+          if ("article" in view) latest.current.onMarkdownReady?.(view);
+          else latest.current.onReady?.(view);
         },
         (cause) => {
           if (!live) return;
@@ -142,7 +158,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
             source,
             config,
             type,
-            error: error.message || "Cannot load workbook",
+            error: error.message || "Cannot load document",
           });
           latest.current.onError?.(error);
         },

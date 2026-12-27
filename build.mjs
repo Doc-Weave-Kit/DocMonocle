@@ -8,6 +8,14 @@ const worker = await build({
   write: false,
   minify: true,
 });
+const md = await build({
+  ...base,
+  entryPoints: ["packages/markdown/src/worker.ts"],
+  write: false,
+  minify: true,
+});
+const markdownCode = md.outputFiles[0].text;
+await writeFile("dist/markdown-worker.js", markdownCode);
 const code = worker.outputFiles[0].text;
 await writeFile("dist/worker.js", code);
 await build({
@@ -16,12 +24,16 @@ await build({
     index: "packages/react/src/index.tsx",
     core: "packages/core/src/index.ts",
     excel: "packages/excel/src/index.ts",
+    markdown: "packages/markdown/src/index.ts",
   },
   outdir: "dist",
   splitting: true,
   format: "esm",
   external: ["react", "react/jsx-runtime"],
-  define: { __WORKER_SOURCE__: JSON.stringify(code) },
+  define: {
+    __MARKDOWN_SOURCE__: JSON.stringify(markdownCode),
+    __WORKER_SOURCE__: JSON.stringify(code),
+  },
 });
 await rm("playground/dist", { recursive: true, force: true });
 await build({
@@ -33,7 +45,7 @@ await build({
 });
 const licenses = ["saxes\n" + (await readFile("licenses/saxes.txt", "utf8"))];
 licenses.push(await readFile("licenses/poi.txt", "utf8"));
-for (const name of ["fflate", "saxes", "xmlchars", "ssf", "frac"]) {
+for (const name of ["marked", "fflate", "saxes", "xmlchars", "ssf", "frac"]) {
   const folder = "node_modules/" + name + "/";
   for (const file of [
     "LICENSE",

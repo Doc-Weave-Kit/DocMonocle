@@ -2,7 +2,7 @@
 
 [**Live demo ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Roadmap](TODO.md)
 
-Read-only XLSX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The preview component has no ribbon, formula bar, search box or editing tools.
+Read-only XLSX, XLSB, CSV, TSV and Markdown preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The preview component has no ribbon, formula bar, search box or editing tools.
 
 **Preview goals.** Excel and the planned Word and PowerPoint viewers prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The planned PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
 
@@ -154,3 +154,8 @@ File names and URL extensions select the parser. For bytes use `<DocMonocle type
 ## XLSB
 
 Use a File, URL or `type="xlsb"`. The worker reads BIFF12 records on demand. It shares the grid, styles, filters, drawings, saved chart caches and navigation with XLSX. Supports common formats, cached formulas, rich strings, merges, outlines, links, saved pivot cells, simple numeric conditional rules, color scales, bars, selected icons and range-based sparklines. Binary comments, arbitrary conditional formulas, custom pivot layouts and date-axis sparklines are incomplete. No data refresh or macro execution. See [validation](docs/validation.md).
+
+
+## Markdown
+
+Choose a local .md or .markdown file with **Open file**, or use `<DocMonocle source={bytes} type="md" onMarkdownReady={view => console.log(view.article)} />`. The native plugin is `markdown()` from `@docmonocle/react/markdown`. The ref exposes `markdown` for Markdown and `excel` for spreadsheets. The worker uses Marked for GFM including tables and task lists. Raw HTML stays text, images show labels and only HTTP(S) and mailto links are clickable. Input is UTF-8 up to 2 MiB. For a restrictive CSP, serve `markdown-worker.js` and pass its URL as `markdownWorkerUrl` (native plugin option `workerUrl`).
