@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>DocMonocle · Excel preview</title>
+    <title>DocMonocle · Document preview</title>
     <style>
       * {
         box-sizing: border-box;
@@ -55,6 +55,56 @@
         width: 1px;
         height: 1px;
         opacity: 0;
+      }
+      .sample,
+      .options,
+      .options label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: #49655b;
+        font-size: 13px;
+      }
+      .options {
+        gap: 16px;
+        flex-wrap: wrap;
+        padding-bottom: 12px;
+      }
+      select {
+        border: 1px solid #bbcfc6;
+        border-radius: 5px;
+        padding: 8px 10px;
+        background: white;
+        color: #144932;
+        font: inherit;
+        font-weight: 600;
+      }
+      select:focus-visible {
+        outline: 2px solid #25a485;
+        outline-offset: 2px;
+      }
+      @media (max-width: 580px) {
+        header {
+          flex-wrap: wrap;
+          gap: 10px;
+          padding: 12px 0;
+        }
+        strong {
+          flex: 1;
+        }
+        .open {
+          order: 1;
+        }
+        .sample {
+          order: 2;
+          flex-basis: 50%;
+        }
+        span.name {
+          order: 3;
+          flex: 1;
+          text-align: right;
+          font-size: 12px;
+        }
       }
       .preview {
         flex: 1;
