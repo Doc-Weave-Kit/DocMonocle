@@ -56,6 +56,10 @@ export type Filter = Range & {
 export interface Sheet {
   name: string;
   warnings: Set<string>;
+  groups: import("./outline.js").Group[];
+  groupedRows: Set<number>;
+  groupedCols: Set<number>;
+  showOutline: boolean;
   rows: Map<number, Map<number, Cell>>;
   cols: number;
   count: number;

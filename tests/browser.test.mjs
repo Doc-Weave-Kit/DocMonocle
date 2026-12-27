@@ -152,6 +152,17 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   await p.getByRole("tab", { name: "Formats" }).click();
   assert.equal(await grid.locator("[data-icon]").count(), 8);
   assert.equal(await grid.locator("[data-bar]").count(), 8);
+  const group = (name) => grid.locator('[aria-label="' + name + '"]');
+  await group("Collapse rows 7-8").click();
+  await group("Collapse rows 5-11").click();
+  assert.equal(await grid.locator("[data-bar]").count(), 1);
+  await group("Expand rows 5-11").click();
+  assert.equal(await grid.locator("[data-bar]").count(), 6);
+  await group("Expand rows 7-8").click();
+  await group("Collapse columns 3-4").click();
+  assert.equal(await grid.locator("[data-icon]").count(), 0);
+  await group("Expand columns 3-4").click();
+  assert.equal(await grid.locator("[data-icon]").count(), 8);
   await p.getByRole("tab", { name: "Charts", exact: true }).click();
   assert.equal(await grid.locator("[data-chart]").count(), 4);
   assert.equal(await grid.locator("[data-issue]").count(), 0);

@@ -497,11 +497,12 @@ export function headers(
   length: number,
   thickness: number,
   selection?: Range,
+  gutter = 0,
 ) {
   if (!thickness || length <= 0) return;
   const root = svg("svg", {
-    x: horizontal ? start : 0,
-    y: horizontal ? 0 : start,
+    x: horizontal ? start : gutter,
+    y: horizontal ? gutter : start,
     width: horizontal ? length : thickness,
     height: horizontal ? thickness : length,
     overflow: "hidden",

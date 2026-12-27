@@ -1,3 +1,4 @@
+import { readOutline } from "./outline.js";
 import { conditional, hasRules } from "./conditional.js";
 import { drawings } from "./drawings.js";
 import { themeColors } from "../../charts/src/parser.js";
@@ -107,6 +108,10 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
     const sheet: Sheet = {
       name: item.a.name,
       warnings: new Set(),
+      groups: [],
+      groupedRows: new Set(),
+      groupedCols: new Set(),
+      showOutline: true,
       rows: new Map(),
       cols: 1,
       count: 1,
@@ -125,6 +130,8 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       charts: [],
       chartSheet: link.kind === "chartsheet",
     };
+    const rowGroups = readOutline(),
+      colGroups = readOutline();
     const recordNumbers = needsNumbers || hasRules(bytes);
     const colStyles = new Map<number, number>();
     let rowNumber = 0,
@@ -137,6 +144,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
         if ((columnsVisited += end - start + 1) > 100000)
           throw Error("Too many column definitions");
         for (let c = start; c <= end; c++) {
+          colGroups.record(c, a);
           if (a.width !== undefined)
             sheet.widths.set(c, clamp(+a.width, 0, 255));
           if (yes(a.hidden) || a.width === "0") sheet.hiddenCols.add(c);
@@ -153,6 +161,7 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
       if (++rows > 500000 || !Number.isInteger(r) || r < 1)
         throw Error("Invalid or excessive row count");
       sheet.count = Math.max(sheet.count, r);
+      rowGroups.record(r, a);
       if (a.ht !== undefined) sheet.heights.set(r, clamp(+a.ht, 0, 409));
       if (yes(a.hidden) || a.ht === "0") sheet.hiddenRows.add(r);
       const values = new Map<number, Cell>();
@@ -209,6 +218,13 @@ export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
     conditional(root, sheet, themeStyles, raw, limit);
     const view = root.find("sheetView"),
       pane = view?.one("pane")?.a;
+    const outline = root.one("sheetPr")?.one("outlinePr")?.a;
+    const enabled = (flag?: string) => flag === undefined || yes(flag);
+    sheet.showOutline = enabled(
+      view?.a.showOutlineSymbols ?? outline?.showOutlineSymbols,
+    );
+    rowGroups.finish(sheet, false, enabled(outline?.summaryBelow));
+    colGroups.finish(sheet, true, enabled(outline?.summaryRight));
     sheet.grid = !["0", "false"].includes(view?.a.showGridLines ?? "");
     if (pane?.state?.startsWith("frozen")) {
       sheet.freezeX = clamp(Math.floor(+pane.xSplit), 0, 16383);

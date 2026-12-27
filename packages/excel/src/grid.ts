@@ -1,3 +1,4 @@
+import { visibility } from "./outline.js";
 import { chartLayer } from "../../charts/src/render.js";
 import { svg, measureText } from "../../rendering/src/index.js";
 import {
@@ -124,7 +125,12 @@ export function grid(
     return {
       revision: 0,
       mask: hiddenMask(sheet, [], new Set()),
-      hidden: new Set(sheet.hiddenCols),
+      hidden: new Set(
+        [...sheet.hiddenCols].filter((c) => !sheet.groupedCols.has(c)),
+      ),
+      collapsed: new Set(
+        sheet.groups.flatMap((g, i) => (g.collapsed ? [i] : [])),
+      ),
       choices: initial(sheet),
       changed: new Set<number>(),
       selection: undefined as Range | undefined,
@@ -137,6 +143,8 @@ export function grid(
     sheet = book.sheets[index],
     state = states[index];
   let z = 1,
+    rowGutter = 0,
+    colGutter = 0,
     L = 0,
     T = 0,
     fx = 0,
@@ -187,10 +195,30 @@ export function grid(
     for (const [x, ox, width] of columns) {
       for (const [y, oy, height] of rows)
         pane(scene, target, { x, y, width, height }, ox, oy);
-      headers(target, scene.x, true, x, ox, width, T, scene.selection);
+      headers(
+        target,
+        scene.x,
+        true,
+        x,
+        ox,
+        width,
+        T - colGutter,
+        scene.selection,
+        colGutter,
+      );
     }
     for (const [y, oy, height] of rows)
-      headers(target, scene.y, false, y, oy, height, L, scene.selection);
+      headers(
+        target,
+        scene.y,
+        false,
+        y,
+        oy,
+        height,
+        L - rowGutter,
+        scene.selection,
+        rowGutter,
+      );
     target.append(
       svg("rect", {
         x: 0,
@@ -210,6 +238,63 @@ export function grid(
           "pointer-events": "none",
         }),
       );
+    if (sheet.showOutline)
+      sheet.groups.forEach((g, i) => {
+        const axis = g.column ? scene.x : scene.y,
+          offset = g.column ? L : T,
+          frozen = g.column ? fx : fy;
+        if (!(g.column ? colGutter : rowGutter)) return;
+        const pos = axis.start(g.summary),
+          size = axis.size(g.summary);
+        const boundary = pos + (size ? size / 2 : 0);
+        const screen =
+          boundary - (boundary < frozen ? 0 : g.column ? left : top);
+        if (
+          screen < 0 ||
+          screen + offset > (g.column ? W : H) ||
+          (boundary >= frozen && screen < frozen)
+        )
+          return;
+        for (let j = g.parent; j !== undefined; j = sheet.groups[j].parent)
+          if (state.collapsed.has(j)) return;
+        const p = offset + Math.max(8, screen),
+          lane = g.level * 17 - 8;
+        const closed = state.collapsed.has(i);
+        const control = svg("g", {
+          "data-outline": i,
+          "aria-label":
+            (closed ? "Expand " : "Collapse ") +
+            (g.column ? "columns " : "rows ") +
+            g.start +
+            "-" +
+            g.end,
+          "aria-expanded": !closed,
+          style: "cursor:pointer",
+          transform:
+            "translate(" +
+            (g.column ? p : lane) +
+            " " +
+            (g.column ? lane : p) +
+            ")",
+        });
+        control.append(
+          svg("rect", {
+            x: -6.5,
+            y: -6.5,
+            width: 13,
+            height: 13,
+            rx: 1,
+            fill: "#f6f7f8",
+            stroke: "#868d91",
+          }),
+          svg("path", {
+            d: closed ? "M-4 0H4M0 -4V4" : "M-4 0H4",
+            stroke: "#343c42",
+            "stroke-width": 1.4,
+          }),
+        );
+        target.append(control);
+      });
     if (fx)
       target.append(
         svg("path", { d: "M" + (L + fx) + " 0V" + H, stroke: "#85898d" }),
@@ -229,13 +314,26 @@ export function grid(
       });
   }
   function layout() {
-    const mask = state.mask;
-    const { x, y } = dimensions(sheet, z, digit, state.hidden, mask);
+    const { hidden, mask } = visibility(
+      sheet,
+      state.collapsed,
+      state.hidden,
+      state.mask,
+    );
+    const { x, y } = dimensions(sheet, z, digit, hidden, mask);
+    rowGutter = colGutter = 0;
+    if (sheet.showOutline)
+      for (const g of sheet.groups) {
+        if (g.column && opt.showColumnHeaders !== false)
+          colGutter = Math.max(colGutter, 17 * g.level);
+        if (!g.column && opt.showRowHeaders !== false)
+          rowGutter = Math.max(rowGutter, 17 * g.level);
+      }
     L =
       opt.showRowHeaders === false
         ? 0
-        : Math.max(44, String(sheet.count).length * 8 + 12);
-    T = opt.showColumnHeaders === false ? 0 : 24;
+        : rowGutter + Math.max(44, String(sheet.count).length * 8 + 12);
+    T = opt.showColumnHeaders === false ? 0 : 24 + colGutter;
     fx = Math.min(
       x.start(sheet.freezeX + 1),
       Math.max(0, scroll.clientWidth - L - 32),
@@ -373,6 +471,13 @@ export function grid(
       if (e.button !== 0) return;
       const target = e.target as Element;
       if (sheet.chartSheet || target.closest("[data-chart]")) return;
+      const group = target.closest<SVGElement>("[data-outline]");
+      if (group) {
+        const id = Number(group.dataset.outline);
+        if (!state.collapsed.delete(id)) state.collapsed.add(id);
+        layout();
+        return;
+      }
       const filter = target.closest<SVGElement>("[data-filter]"),
         col = target.closest<SVGElement>("[data-col]"),
         row = target.closest<SVGElement>("[data-row]");

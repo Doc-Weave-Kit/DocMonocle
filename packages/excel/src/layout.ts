@@ -80,6 +80,16 @@ export function hiddenMask(
   const mask = new Uint8Array(sheet.count + 1);
   const saved = initial(sheet);
   for (const r of sheet.hiddenRows) {
+    if (
+      sheet.groupedRows.has(r) &&
+      !sheet.filters.some(
+        (f, i) =>
+          r > f.r &&
+          r <= f.endR &&
+          (f.unsupported || !matches(sheet, r, saved[i])),
+      )
+    )
+      continue;
     // Preserve ambiguous saved hidden rows unless a changed value filter explains them.
     if (
       !sheet.filters.some(

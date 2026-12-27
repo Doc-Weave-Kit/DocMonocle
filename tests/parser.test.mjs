@@ -5,14 +5,14 @@ import { readFile } from "node:fs/promises";
 import { zipSync, unzipSync, strFromU8, strToU8 } from "fflate";
 const result = await build({
   stdin: {
-    contents: `export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'; export * from './packages/charts/src/scale'`,
+    contents: `export * from './packages/excel/src/outline';export * from './packages/excel/src/parser';export * from './packages/excel/src/layout';export * from './packages/rendering/src/index'; export * from './packages/charts/src/scale'`,
     resolveDir: process.cwd(),
   },
   bundle: true,
   write: false,
   format: "esm",
 });
-const { parse, Axis, initial, hiddenMask, colWidth, stack, scale } =
+const { parse, visibility, Axis, initial, hiddenMask, colWidth, stack, scale } =
   await import(
     "data:text/javascript;base64," +
       Buffer.from(result.outputFiles[0].contents).toString("base64")
@@ -210,4 +210,33 @@ test("conditional priority overrides file order, stopIfTrue applies only to matc
     xml.replace('type="cellIs"', 'type="expression"'),
   );
   assert.equal(unknown.warnings.size, 1);
+});
+test("saved groups respect summary position, manual hides and filter choices", () => {
+  const s = formatsWith((xml) =>
+    xml
+      .replace('<row r="7"', '<row r="7" hidden="1"')
+      .replace('<row r="8"', '<row r="8" hidden="1"')
+      .replace('<row r="9"', '<row r="9" collapsed="1"')
+      .replace('<row r="10"', '<row r="10" hidden="1"'),
+  );
+  const index = s.groups.findIndex((g) => g.collapsed);
+  assert.deepEqual([s.groups[index].start, s.groups[index].end], [7, 8]);
+  s.filters = [
+    {
+      r: 4,
+      c: 1,
+      endR: 12,
+      endC: 6,
+      criteria: new Map(),
+      disabled: [],
+      unsupported: false,
+    },
+  ];
+  const choices = initial(s);
+  choices[0].set(6, new Set(["Review"]));
+  const mask = hiddenMask(s, choices, new Set([0]));
+  assert.equal(visibility(s, new Set([index]), new Set(), mask).mask[7], 1);
+  assert.equal(mask[7], 0);
+  assert.equal(mask[8], 1);
+  assert.equal(hiddenMask(s, choices, new Set())[10], 1);
 });
