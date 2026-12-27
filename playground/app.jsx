@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { DocMonocle } from "../dist/index.js";
 function App() {
-  const [source, set] = useState("/sample.xlsx");
+  const [source, set] = useState("./sample.xlsx");
   return (
     <>
       <header>

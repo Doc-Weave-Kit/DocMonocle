@@ -1,10 +1,12 @@
 # DocMonocle
 
-[简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Roadmap](TODO.md)
+[**Live demo ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Roadmap](TODO.md)
 
 Read-only XLSX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The preview component has no ribbon, formula bar, search box or editing tools.
 
 ![DocMonocle playground showing a workbook with frozen headers, value filters and two visible sheets](docs/preview.png)
+
+The demo opens a sample workbook. Use **Open .xlsx** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
 
 ## Try the example
 

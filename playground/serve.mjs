@@ -1,19 +1,20 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-export function server() {
+export function server(base = "/") {
   return createServer(async (req, res) => {
+    if (!req.url.startsWith(base)) return res.writeHead(404).end();
     const file = {
       "/": "index.html",
-      "/app.js": "dist/app.js",
+      "/app.js": "app.js",
       "/sample.xlsx": "sample.xlsx",
-    }[req.url];
+    }["/" + req.url.slice(base.length)];
     if (!file) {
       res.writeHead(404).end();
       return;
     }
     try {
-      const bytes = await readFile(new URL(file, import.meta.url));
+      const bytes = await readFile(new URL("./dist/" + file, import.meta.url));
       res.setHeader(
         "Content-Type",
         file.endsWith(".js")

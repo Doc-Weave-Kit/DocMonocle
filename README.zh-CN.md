@@ -1,10 +1,12 @@
 # DocMonocle
 
-[English](README.md) · [架构设计](docs/architecture.md) · [后续计划](TODO.md)
+[**在线演示 ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [English](README.md) · [架构设计](docs/architecture.md) · [后续计划](TODO.md)
 
 浏览器端只读 XLSX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。组件只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
 
 ![示例工作簿](docs/preview.png)
+
+演示页默认打开示例工作簿。点击 **Open .xlsx** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
 
 ## 运行示例
 

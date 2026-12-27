@@ -154,3 +154,35 @@ test("React lifecycle, rendering and workbook controls", async (t) => {
   assert.equal(await grid.count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test("Pages demo loads from a project path and opens local files without uploads", async (t) => {
+  const app = server("/DocMonocle/").listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => app.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: process.env.CHROMIUM_FLAGS?.split(" "),
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(10000);
+  const network = [];
+  page.on("request", (req) => {
+    if (/^https?:/.test(req.url()))
+      network.push(req.method() + " " + new URL(req.url()).pathname);
+  });
+  await page.goto("http://127.0.0.1:" + app.address().port + "/DocMonocle/");
+  await page.getByRole("tab", { name: "Orders" }).waitFor();
+  assert.ok(network.includes("GET /DocMonocle/sample.xlsx"));
+  await page.getByRole("tab", { name: "Summary" }).click();
+  const before = network.slice();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "local.xlsx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: await readFile("playground/sample.xlsx"),
+  });
+  await page.getByRole("tab", { name: "Orders", selected: true }).waitFor();
+  assert.equal(await page.locator(".name").innerText(), "local.xlsx");
+  assert.deepEqual(network, before);
+});
