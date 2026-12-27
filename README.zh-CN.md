@@ -25,7 +25,13 @@ npm run dev
 
 ## 接入 React
 
-执行 `npm pack`，再在业务项目中安装生成的 `docmonocle-react-0.2.0.tgz`。组件使用 ESM，要求 React 18 或更高版本，无需额外引入 CSS。
+对于离线 React/Vite 项目，从最近一次成功的 [Build offline npm package 工作流](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml) 下载 Artifact，解压 ZIP，将其中的 `.tgz` 复制到业务项目的 `libs/` 目录，然后执行：
+
+```sh
+npm install --offline ./libs/docmonocle-react-0.2.0.tgz
+```
+
+文件名以实际下载的版本为准。离线包已内置第三方运行时依赖，仅保留 React 18 或更高版本的 peer dependency；业务项目其他依赖仍须在本地或 npm 缓存中可用。无需额外 CSS 或 Vite 插件。工作流验证离线安装及 Vite 生产构建，产物保留 30 天，不会自动创建 Release 或发布 npm。可访问 npm 仓库时，也可以在源码目录执行 `npm ci` 和 `npm pack`。
 
 ```tsx
 import { DocMonocle, type Source } from "@docmonocle/react"
