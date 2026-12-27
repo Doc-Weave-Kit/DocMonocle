@@ -6,6 +6,10 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 
 - [ ] Compare advanced conditional formats, sparkline layouts and pivot styles in paired desktop Excel exports. See [validation](docs/validation.md) for tested subsets.
 
+## Deferred Markdown extensions
+
+- [ ] Evaluate optional math and Mermaid renderers separately from the offline core.
+
 ## Future scope
 
 - [ ] Add separate Word, PowerPoint and PDF plugins.
