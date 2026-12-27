@@ -132,8 +132,8 @@ Unsupported types, unsupported layouts (including trendlines and logarithmic axe
 ## Scope and limits
 
 - Visible worksheets, hidden rows and columns, frozen panes, merged cells, solid fills, common borders, fonts, rich text, alignment, explicit dimensions, wrapping, common numeric and date formats, external HTTP(S)/mailto links and basic embedded PNG/JPEG anchors are supported. Text layout, rotation, tint, conflicting borders and merged content are approximate. No Excel pixel-parity claim.
-- Value filters use formatted text. Advanced saved conditions are read-only. Saved hidden flags cannot always distinguish manually hidden rows from filtered ones. A preview label indicates when filtering and copying cover only loaded rows. Hidden content is not an access control.
-- Formulas use saved values. No recalculation, including after filtering. No editing, formula evaluation, macros, encrypted files, XLS or XLSB. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
+- Value filters use formatted text. Date groups, custom comparisons and top/bottom filters can be cleared or replaced with value filters. Other advanced conditions remain read-only. Saved hidden flags cannot always distinguish manually hidden rows from filtered ones. A preview label indicates when filtering and copying cover only loaded rows. Hidden content is not an access control.
+- Formulas use saved values. No recalculation, including after filtering. No editing, formula evaluation, macros, encrypted files, legacy XLS. Only open trusted files. Treat copied spreadsheet values as untrusted when pasting into other tools.
 - Limits include 64 MiB input, 256 MiB expanded selected parts, 500,000 retained row records, 1,000,000 cells across visible sheets and 1,000,000 cells per copy. XML complexity limits also apply. The worker scans XML beyond the preview cap to find metadata. Virtualization limits DOM size, not total memory usage.
 
 ## Tests
@@ -149,3 +149,8 @@ Tests exercise the built React package in Chromium and the parser against a real
 ## CSV / TSV
 
 File names and URL extensions select the parser. For bytes use `<DocMonocle type="csv" source={bytes} excel={{maxRows: 10000, csv: {header: true, freezeHeader: true, filters: true}}} />`. Set `csv.delimiter` to comma or tab to override detection, `csv.encoding` to `gbk` or `gb18030` instead of UTF-8, or `autoWidth: false`. The first row counts towards the limit. Headers are opt-in outside the demo. Fields remain text. The worker stops after 10,000 rows by default. XLSX HYPERLINK targets support literals, same-sheet references, simple concatenation and internal destinations. Saved labels take precedence.
+
+
+## XLSB
+
+Use a File, URL or `type="xlsb"`. The worker reads BIFF12 records on demand. It shares the grid, styles, filters, drawings, saved chart caches and navigation with XLSX. Supports common formats, cached formulas, rich strings, merges, outlines, links, saved pivot cells, simple numeric conditional rules, color scales, bars, selected icons and range-based sparklines. Binary comments, arbitrary conditional formulas, custom pivot layouts and date-axis sparklines are incomplete. No data refresh or macro execution. See [validation](docs/validation.md).

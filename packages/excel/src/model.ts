@@ -55,6 +55,7 @@ export interface Range {
   endC: number;
 }
 export type Filter = Range & {
+  savedRows?: Map<number, Uint8Array>;
   criteria: Map<number, string[]>;
   unsupported: boolean;
   disabled: number[];
@@ -79,6 +80,7 @@ export interface Sheet {
   widths: Map<number, number>;
   defaultHeight: number;
   defaultWidth?: number;
+  fixedHidden?: Set<number>;
   hiddenRows: Set<number>;
   hiddenCols: Set<number>;
   merges: Range[];

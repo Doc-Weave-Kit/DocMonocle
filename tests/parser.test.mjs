@@ -546,3 +546,170 @@ test("CSV and TSV preserve exact fields, boundary quotes, encoding and limits", 
     );
   assert.throws(() => csv('"oops'), /Unterminated/);
 });
+
+test("SheetWeave XLSB and XLSX agree on cached values, internal and external links", async () => {
+  const books = await Promise.all(
+    ["xlsx", "xlsb"].map(async (ext) =>
+      parse(
+        Uint8Array.from(
+          await readFile("tests/fixtures/sheetweave-links." + ext),
+        ).buffer,
+      ),
+    ),
+  );
+  const [a, b] = books.map((book) => book.sheets[0].rows.get(1));
+  assert.deepEqual(a, b);
+  assert.equal(b.get(3).text, "3");
+  assert.equal(b.get(4).link, "https://example.org");
+  assert.equal(b.get(6).link, "https://example.org#item");
+  assert.equal(b.get(5).jump.sheet, "Test");
+});
+test("XLSB worksheets load lazily and retain styles, filters, dimensions and limits", async () => {
+  const bytes = Uint8Array.from(
+    await readFile("tests/fixtures/sheetweave-pages.xlsb"),
+  );
+  const session = openWorkbook(bytes.buffer);
+  const first = session.read();
+  assert.equal(first.sheets.length, 3);
+  assert.ok(first.sheets[1].deferred);
+  const page = session.read(1).sheets[1];
+  assert.equal(page.rows.get(2).get(1).text, "TX-21");
+  assert.equal(page.rows.get(2).get(3).text, "0.21");
+  assert.equal(page.filters[0].endR, 21);
+  assert.equal(page.widths.get(1), 20.7109375);
+  assert.equal(page.freezeX, 1);
+  assert.equal(page.freezeY, 1);
+  assert.equal(
+    first.styles[page.rows.get(1).get(1).style].bg.toLowerCase(),
+    "#17365d",
+  );
+  const limited = parse(bytes.buffer, { maxRows: 4 }).sheets[0];
+  assert.equal(limited.count, 4);
+  assert.ok(limited.truncated);
+  assert.equal(limited.filters[0].endR, 21);
+  const parts = unzipSync(bytes);
+  parts["xl/worksheets/sheet2.bin"] = new Uint8Array([129, 129]);
+  const broken = openWorkbook(zipSync(parts).buffer);
+  assert.ok(broken.read().sheets[1].deferred);
+  assert.throws(() => broken.read(1), /XLSB record header/);
+});
+
+test("saved filter masks distinguish manual hides, dates, custom tests and tied ranks", () => {
+  const parts = unzipSync(new Uint8Array(file));
+  for (const [rule, expected] of [
+    [
+      '<customFilters and="1"><customFilter operator="greaterThanOrEqual" val="2"/><customFilter operator="lessThan" val="4"/></customFilters>',
+      [0, 1, 1, 0],
+    ],
+    [
+      '<filters><dateGroupItem year="1900" month="1" day="2" dateTimeGrouping="day"/></filters>',
+      [0, 1, 1, 0],
+    ],
+    ['<top10 val="2"/>', [0, 1, 1, 1]],
+    ['<top10 val="1" top="0"/>', [1, 0, 0, 0]],
+  ]) {
+    parts["xl/worksheets/sheet1.xml"] = strToU8(
+      "<worksheet><sheetData>" +
+        [1, 2, 2, 4]
+          .map(
+            (x, i) =>
+              '<row r="' +
+              (i + 2) +
+              '" hidden="1"><c><v>' +
+              x +
+              "</v></c></row>",
+          )
+          .join("") +
+        '</sheetData><autoFilter ref="A1:A5"><filterColumn colId="0">' +
+        rule +
+        "</filterColumn></autoFilter></worksheet>",
+    );
+    const sheet = openWorkbook(zipSync(parts).buffer).read().sheets[0];
+    const choices = initial(sheet);
+    choices[0].clear();
+    assert.deepEqual(
+      [...hiddenMask(sheet, choices, new Set([0])).slice(2)],
+      expected,
+    );
+  }
+});
+
+test("Binary records reuse the table, pivot chart, data bar and sparkline readers", async () => {
+  const parts = unzipSync(
+    await readFile("tests/fixtures/sheetweave-pages.xlsb"),
+  );
+  const varint = (n) => (n < 128 ? [n] : [(n & 127) | 128, n >> 7]);
+  const rec = (id, body = []) =>
+    Buffer.from([...varint(id), ...varint(body.length), ...body]);
+  const words = (...values) => {
+    const b = Buffer.alloc(values.length * 4);
+    values.forEach((v, i) => b.writeUInt32LE(v, 4 * i));
+    return b;
+  };
+  const inject = (path, ...extra) => {
+    const b = parts[path];
+    parts[path] = Buffer.concat([b.slice(0, -3), ...extra, b.slice(-3)]);
+  };
+  inject("xl/workbook.bin", rec(357), rec(362, words(1, 0, 0, 0)));
+  const rule = Buffer.alloc(46);
+  rule.writeUInt32LE(4);
+  rule.writeUInt32LE(0xffffffff, 8);
+  const group = Buffer.alloc(98);
+  group.writeUInt16LE(0x1802, 4);
+  group.writeDoubleLE(1, 86);
+  const spark = Buffer.alloc(63);
+  words(6, 1, 0, 1, 1, 1, 3, 3, 1, 0, 15, 0).copy(spark);
+  spark[48] = 59;
+  spark.writeUInt32LE(1, 51);
+  spark.writeUInt32LE(3, 55);
+  spark.writeUInt16LE(2, 59);
+  spark.writeUInt16LE(2, 61);
+  inject(
+    "xl/worksheets/sheet1.bin",
+    rec(461, words(1, 0, 1, 1, 3, 2, 2)),
+    rec(463, rule),
+    rec(467, [0, 100, 1]),
+    rec(471, words(2, 0, 0, 0, 0, 0)),
+    rec(471, words(3, 0, 0, 0, 0, 0)),
+    rec(564, [5, 0, 0, 0, 20, 60, 80, 255]),
+    rec(468),
+    rec(464),
+    rec(462),
+    rec(1041, group),
+    rec(1043, spark),
+    rec(1042),
+    rec(176, words(5, 5, 4, 6)),
+  );
+  const sampleParts = unzipSync(new Uint8Array(file));
+  for (const [path, b] of Object.entries(sampleParts))
+    if (path.startsWith("xl/drawings/") || path.startsWith("xl/charts/"))
+      parts[path] = b;
+  const style = (name) =>
+    rec(
+      513,
+      Buffer.concat([
+        Buffer.from([52, 0]),
+        words(name.length),
+        Buffer.from(name, "utf16le"),
+      ]),
+    );
+  parts["xl/tables/table.bin"] = Buffer.concat([
+    rec(343, words(0, 20, 0, 2, 0, 1, 1, 0)),
+    style("TableStyleMedium2"),
+  ]);
+  parts["xl/pivotTables/view.bin"] = Buffer.concat([
+    rec(314, words(3, 8, 8, 10, 3, 4, 9, 0, 0)),
+    style("PivotStyleLight16"),
+  ]);
+  parts["xl/worksheets/_rels/sheet1.bin.rels"] = strToU8(
+    '<Relationships><Relationship Id="a" Type="table" Target="../tables/table.bin"/><Relationship Id="b" Type="pivotTable" Target="../pivotTables/view.bin"/><Relationship Id="c" Type="drawing" Target="../drawings/drawing3.xml"/></Relationships>',
+  );
+  const s = openWorkbook(zipSync(parts).buffer).read().sheets[0];
+  assert.equal(s.merges[0].endC, 7);
+  assert.equal(s.regions[0].rows, true);
+  assert.equal(s.regions[1].pivot, true);
+  assert.equal(s.regions[1].dataRow, 5);
+  assert.equal(s.charts[0].preview.pivot, true);
+  assert.equal(s.rows.get(4).get(3).effect.bar.end, 1);
+  assert.deepEqual(s.rows.get(2).get(4).spark.values, [0.01, 0.02, 0.03]);
+});

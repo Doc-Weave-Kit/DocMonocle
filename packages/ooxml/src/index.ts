@@ -22,8 +22,14 @@ export function unpack(input: ArrayBuffer, defer = false) {
     count = 0;
   const zip = new Unzip((file) => {
     if (++count > 12000) throw Error("Too many package entries");
-    if (!/\.(xml|rels|png|jpe?g)$/i.test(file.name)) return;
-    if (/\/pivotCache\/pivotCacheRecords[0-9]*\.xml$/i.test(file.name)) return;
+    if (!/\.(xml|bin|rels|png|jpe?g)$/i.test(file.name)) return;
+    if (/\/pivotCache\/pivotCacheRecords[0-9]*\.(xml|bin)$/i.test(file.name))
+      return;
+    if (
+      /\.bin$/i.test(file.name) &&
+      /\/(vbaProject|embeddings\/|printerSettings\/|activeX\/)/i.test(file.name)
+    )
+      return;
     const isChart = /\/charts\/chart[^/]*\.xml$/i.test(file.name);
     const chunks: Uint8Array[] = [];
     let length = 0;
@@ -49,7 +55,10 @@ export function unpack(input: ArrayBuffer, defer = false) {
         parts.set(file.name, bytes);
       }
     };
-    if (defer && /\/worksheets\/[^/]+\.xml$/i.test(file.name)) {
+    if (
+      defer &&
+      /\/(worksheets|chartsheets)\/[^/]+\.(xml|bin)$/i.test(file.name)
+    ) {
       parts.set(file.name, new Uint8Array(0));
       if (file.originalSize !== undefined)
         parts.sizes.set(file.name, file.originalSize);

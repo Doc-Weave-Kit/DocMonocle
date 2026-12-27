@@ -18,7 +18,7 @@ export function checkInput(input: ArrayBuffer) {
   const short = (offset: number) => view.getUint16(offset, true);
   const word = (offset: number) => view.getUint32(offset, true);
   if (data.length < 22 || word(0) !== 0x04034b50)
-    throw Error("Expected an XLSX workbook.");
+    throw Error("Expected an XLSX workbook or XLSB workbook.");
   if (short(6) & 1) throw Error(error);
   for (let p = data.length - 22; p >= Math.max(0, data.length - 65557); p--) {
     if (word(p) !== 0x06054b50 || p + 22 + short(p + 20) !== data.length)

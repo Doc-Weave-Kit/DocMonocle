@@ -2,7 +2,7 @@
 
 [下载全部样例和本清单](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [打开在线预览](https://doc-weave-kit.github.io/DocMonocle/)
 
-解压后，用桌面 Excel 打开原文件，再在演示页点 **Open .xlsx** 选择同一份文件。保留原始保存状态，避免刷新透视表或另存。先看综合报表，再用小文件复现疑点。
+解压后，用桌面 Excel 打开原文件，再在演示页点 **Open file** 选择同一份文件。保留原始保存状态，避免刷新透视表或另存。先看综合报表，再用小文件复现疑点。
 
 **验收标准**　数字、日期、正负号、单位、文字和可见范围必须正确。图例、标签、线条与数据要对应，不能丢失关键内容。允许字距、行高、折行位置、线宽和配色略有不同，前提是仍然清楚易读，含义不变。只在原文件有意裁切时保留裁切。遇到不支持的图表，应在原位置明确提示。
 
@@ -39,3 +39,5 @@
 - sample.xlsx 是 [DocMonocle 演示工作簿](https://github.com/Doc-Weave-Kit/DocMonocle/blob/main/playground/sample.py)的固定样本。wrap.xlsx 来自[换行测试](https://github.com/Doc-Weave-Kit/DocMonocle/blob/main/tests/visual-workbook.py)。
 - 两份 sheetweave 文件由 [SheetWeave](https://github.com/Doc-Weave-Kit/SheetWeave/tree/3e86e79e906063c1867dbd665a515d523f93fd87) 导出，详见[验证记录](https://github.com/Doc-Weave-Kit/DocMonocle/blob/main/docs/excel-validation.md)。
 - merge1、panes、chart_column 来自 [XlsxWriter 示例](https://github.com/jmcnamara/XlsxWriter/tree/6cb4444f8b38c2fe0a8b7668bb7e94d8f57113b3/examples)。autofilter02、outline02、chart_stock01 取自其[对照文件](https://github.com/jmcnamara/XlsxWriter/tree/6cb4444f8b38c2fe0a8b7668bb7e94d8f57113b3/xlsxwriter/test/comparison/xlsx_files)。见 [BSD 许可](LICENSE-XlsxWriter.txt)。
+
+The paired SheetWeave link fixtures were generated with SheetWeave 3e86e79 and tests/LinkFixture.java (pass the output path without an extension). Use tests/SheetWeaveFixture.java with sheetweave-pages.xlsb and 20 rows per sheet for the binary paging fixture. These are parser inputs, excluded from the original ten-file review download.

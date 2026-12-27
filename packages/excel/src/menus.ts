@@ -72,8 +72,11 @@ export function filterMenu(
   const list = document.createElement("div");
   list.style.cssText =
     "overflow:auto;height:180px;flex-shrink:0;border-block:1px solid #ddd";
+  const choice = choices.get(c);
+  const allowed =
+    typeof choice === "number" ? new Set(filter.criteria.get(c)) : choice;
   const selected = new Set(
-    choices.has(c) ? sorted.filter((v) => choices.get(c)!.has(v)) : values,
+    allowed ? sorted.filter((v) => allowed.has(v)) : values,
   );
 
   function check(text: string, checked: boolean, update: (v: boolean) => void) {

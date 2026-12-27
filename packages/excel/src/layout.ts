@@ -58,10 +58,16 @@ export function dimensions(
   );
   return { x, y };
 }
-export type Choices = Map<number, Set<string>>;
+export type Choices = Map<number, Set<string> | number>;
 export function initial(sheet: Sheet) {
   return sheet.filters.map(
-    (f) => new Map([...f.criteria].map(([c, values]) => [c, new Set(values)])),
+    (f, index): Choices =>
+      new Map(
+        [...f.criteria].map(([c, values]) => [
+          c,
+          f.savedRows?.has(c) ? index : new Set(values),
+        ]),
+      ),
   );
 }
 export function matches(
@@ -72,7 +78,12 @@ export function matches(
 ) {
   const row = sheet.rows.get(r);
   for (const [c, allowed] of choices)
-    if (c !== except && !allowed.has(row?.get(c)?.text ?? "")) return false;
+    if (c !== except) {
+      if (typeof allowed === "number") {
+        const f = sheet.filters[allowed];
+        if (!f.savedRows?.get(c)?.[r - f.r - 1]) return false;
+      } else if (!allowed.has(row?.get(c)?.text ?? "")) return false;
+    }
   return true;
 }
 export function hiddenMask(
@@ -83,6 +94,10 @@ export function hiddenMask(
   const mask = new Uint8Array(sheet.count + 1);
   const saved = initial(sheet);
   for (const r of sheet.hiddenRows) {
+    if (sheet.fixedHidden?.has(r)) {
+      mask[r] = 1;
+      continue;
+    }
     if (
       sheet.groupedRows.has(r) &&
       !sheet.filters.some(

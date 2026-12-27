@@ -1,3 +1,6 @@
+import { binaryBook } from "./binary/records.js";
+import { binarySheet, binaryTable } from "./binary/sheet.js";
+import { binaryStyles, binaryStrings } from "./binary/styles.js";
 import { hyperlink, external } from "./links.js";
 import { delimited } from "./delimited.js";
 import { emptySheet } from "./sheet.js";
@@ -28,26 +31,7 @@ import {
   type ParseOptions,
 } from "./model.js";
 
-function filter(node: Xml, sheet: Sheet) {
-  if (!node.a.ref) return;
-  const area = range(node.a.ref),
-    criteria = new Map<number, string[]>(),
-    disabled: number[] = [];
-  let unsupported = false;
-  for (const col of node.all("filterColumn")) {
-    const c = area.c + Number(col.a.colId),
-      list = col.one("filters");
-    if (yes(col.a.hiddenButton) || col.a.showButton === "0") disabled.push(c);
-    if (list && !list.one("dateGroupItem")) {
-      const values = list.all("filter").map((v) => v.a.val);
-      if (yes(list.a.blank)) values.push("");
-      criteria.set(c, values);
-    } else if (col.children.length) unsupported = true;
-  }
-  if (unsupported)
-    sheet.warnings.add("Some saved filters cannot be changed in preview.");
-  sheet.filters.push({ ...area, criteria, unsupported, disabled });
-}
+import { filter } from "./filters.js";
 export function parse(data: ArrayBuffer, options: ParseOptions = {}): Book {
   return openWorkbook(data, { ...options, lazySheets: false }).read();
 }
@@ -66,7 +50,8 @@ export function openWorkbook(
       (l) => l.kind === "officeDocument",
     )?.target ?? "xl/workbook.xml";
   if (!parts.has(path)) throw Error("Expected an unencrypted .xlsx workbook");
-  const workbook = xml(parts.get(path)),
+  const bin = /\.bin$/i.test(path) ? binaryBook(parts.get(path)!) : undefined;
+  const workbook = bin?.root ?? xml(parts.get(path)),
     rels = relationships(parts, path);
   const date1904 = yes(workbook.one("workbookPr")?.a.date1904);
   function part(type: string) {
@@ -77,20 +62,25 @@ export function openWorkbook(
   const stylesXml = part("styles"),
     theme = part("theme");
   const themeXml = theme ? xml(theme) : undefined;
-  const themeStyles = parseStyles(
-    stylesXml ? xml(stylesXml) : undefined,
-    themeXml,
-  );
+  const styleRoot = stylesXml
+    ? bin
+      ? binaryStyles(stylesXml)
+      : xml(stylesXml)
+    : undefined;
+  const themeStyles = parseStyles(styleRoot, themeXml);
   const { styles, string } = themeStyles;
   const strings: ReturnType<typeof string>[] = [];
   const sst = part("sharedStrings");
-  if (sst)
-    xml(sst, (n) => {
-      if (n.name !== "si") return false;
-      if (strings.length >= 1_000_000) throw Error("Too many shared strings");
-      strings.push(string(n));
-      return true;
-    });
+  const takeString = (n: Xml) => {
+    if (n.name !== "si") return false;
+    if (strings.length >= 1_000_000) throw Error("Too many shared strings");
+    strings.push(string(n));
+    return true;
+  };
+  if (sst) {
+    if (bin) binaryStrings(sst, takeString, styleRoot);
+    else xml(sst, takeString);
+  }
   const people = new Map<string, string>(),
     names = new Map<string, string>();
   const persons = part("person") ?? part("persons");
@@ -205,6 +195,7 @@ export function openWorkbook(
         const rowGroups = readOutline(),
           colGroups = readOutline();
         const recordNumbers =
+          !!bin ||
           needsNumbers ||
           !loadNow ||
           hasRules(bytes, sparkMarker) ||
@@ -213,7 +204,7 @@ export function openWorkbook(
         const colStyles = new Map<number, number>();
         let rowNumber = 0,
           columnsVisited = 0;
-        const root = xml(bytes, (n) => {
+        const consume = (n: Xml) => {
           const a = n.a;
           if (n.name === "col") {
             const start = clamp(+a.min, 1, 16384),
@@ -245,6 +236,7 @@ export function openWorkbook(
           rowGroups.record(r, a);
           if (a.ht !== undefined) sheet.heights.set(r, clamp(+a.ht, 0, 409));
           if (yes(a.hidden) || a.ht === "0") sheet.hiddenRows.add(r);
+          if (a.ht === "0") (sheet.fixedHidden ??= new Set()).add(r);
           const values = new Map<number, Cell>();
           let c = 0;
           for (const cell of n.all("c")) {
@@ -315,7 +307,17 @@ export function openWorkbook(
           }
           if (values.size) sheet.rows.set(r, values);
           return true;
-        });
+        };
+        const root = bin
+          ? binarySheet(
+              bytes!,
+              consume,
+              styleRoot,
+              actualLimit,
+              bin.xti,
+              sheet.warnings,
+            )
+          : xml(bytes, consume);
         if (check) {
           rows += localRows;
           cells += localCells;
@@ -376,38 +378,50 @@ export function openWorkbook(
           sheet.count = Math.max(sheet.count, bounds.endR);
         }
         const auto = root.one("autoFilter");
-        if (auto) filter(auto, sheet);
+        if (auto) filter(auto, sheet, date1904);
         for (const node of root.one("hyperlinks")?.children ?? []) {
           const { r, c } = range(node.a.ref),
             url = links.get(node.a["r:id"])?.target;
           const value = sheet.rows.get(r)?.get(c);
           if (value && node.a.location && !node.a["r:id"])
             jumps.push({ sheet, cell: value, value: node.a.location });
-          if (value && url) value.link = external(url);
+          if (value && url)
+            value.link = external(
+              url + (node.a.location ? "#" + node.a.location : ""),
+            );
         }
         for (const rel of links.values()) {
           if (rel.external || !parts.has(rel.target)) continue;
           if (rel.kind === "table" || rel.kind === "pivotTable") {
-            const node = xml(parts.get(rel.target));
             try {
+              const node = bin
+                ? binaryTable(parts.get(rel.target)!, rel.kind === "pivotTable")
+                : xml(parts.get(rel.target));
               table(sheet, node, themeStyles.palette, actualLimit);
+              const auto = node.one("autoFilter");
+              if (auto) filter(auto, sheet, date1904);
             } catch {
               sheet.warnings.add("A table style could not be displayed.");
             }
-            const auto = node.one("autoFilter");
-            if (auto) filter(auto, sheet);
           }
           if (
             ["comments", "threadedComment", "threadedComments"].includes(
               rel.kind,
             )
-          )
-            comments(sheet, xml(parts.get(rel.target)), people, actualLimit);
+          ) {
+            if (/\.bin$/i.test(rel.target))
+              sheet.warnings.add("Binary comments are unavailable.");
+            else
+              comments(sheet, xml(parts.get(rel.target)), people, actualLimit);
+          }
           if (rel.kind === "drawing") {
             if (!targets.has(sheet)) targets.set(sheet, []);
             targets.get(sheet)!.push(rel.target);
           }
         }
+        for (const row of sheet.rows.values())
+          for (const cell of row.values())
+            if (cell.raw !== undefined) delete cell.raw;
       });
     }
     for (const s of sheets) if (!s.deferred) ensure(s);
