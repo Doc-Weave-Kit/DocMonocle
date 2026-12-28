@@ -4,7 +4,7 @@
 
 Scope stops before DOCX. See TODO.md for open acceptance work.
 
-Shared OOXML extraction passed all 40 tests including existing Excel and new text checks. Next: native PDF, then PPTX, then PDF.js. Text benchmarks are in docs/validation.md.
+Native PDF signature selection, capability reporting and URL disposal passed Chromium tests. Next: PPTX worker and fixed-layout viewer, then PDF.js and cross-format checks.
 
 ## Excel manual review
 

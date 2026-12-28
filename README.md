@@ -237,3 +237,7 @@ Select TXT in the playground or open a local TXT/LOG. Use type="text" for anothe
 Line numbers default to off. An object enables them. Body colors default to CanvasText/Canvas or --docmonocle-color/--docmonocle-background. The other values illustrate defaults. Padding accepts a single number. The left padding and separator gap add up, even for a hidden stroke. Hiding the gutter removes the gap. Width is in CSS pixels or auto. Change styles via props or setTextOptions without reloading. Use a trusted css string only.
 
 The worker streams UTF-8 or BOM-tagged UTF-16 by default. Set encoding to override and workerUrl for CSP. Local files and verified strong-ETag byte ranges support sparse seeking. Other streams and legacy encodings have a 16 MiB preview limit. In-memory inputs are already buffered. Extremely long lines continue in separate segments even with wrapping off. Copy covers mounted rows only.
+
+## PDF
+
+`<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` uses the browser by default. Core registers `pdf(options)`. The input limit is 64 MiB. See `onPdfReady` and `view.state` for the actual engine, requested and effective settings, capabilities and warnings. Native mode controls the outer border and padding. Page, zoom and toolbar fragments are hints only. Browser controls, password prompts, search, current page, internal borders, gaps and panels are browser-owned. Open/download links remain available even if the iframe cannot display the PDF. A hidden control never prevents file access.

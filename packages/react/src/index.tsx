@@ -1,3 +1,5 @@
+import { pdf, type PdfView, type PdfOptions } from "../../pdf/src/index.js";
+export type { PdfOptions, PdfView };
 import { text, type TextView, type TextOptions } from "../../text/src/index.js";
 export type { TextOptions, TextView };
 import {
@@ -33,14 +35,24 @@ export type {
 export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
   readonly text?: TextView;
+  readonly pdf?: PdfView;
   readonly markdown?: MarkdownView;
   readonly excel?: ExcelView;
 }
 export interface DocMonocleProps {
   source?: Source | null;
-  type?: ExcelOptions["format"] | "txt" | "log" | "text" | "md" | "markdown";
+  type?:
+    | ExcelOptions["format"]
+    | "txt"
+    | "log"
+    | "text"
+    | "pdf"
+    | "md"
+    | "markdown";
   text?: TextOptions;
   onTextReady?: (view: TextView) => void;
+  pdf?: PdfOptions;
+  onPdfReady?: (view: PdfView) => void;
   markdownWorkerUrl?: string;
   markdown?: Omit<MarkdownOptions, "workerUrl">;
   onMarkdownReady?: (view: MarkdownView) => void;
@@ -100,7 +112,9 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
     const host = useRef<HTMLDivElement>(null),
       latest = useRef(props);
     const viewer = useRef<
-      | ReturnType<typeof createViewer<ExcelView | TextView | MarkdownView>>
+      | ReturnType<
+          typeof createViewer<ExcelView | TextView | PdfView | MarkdownView>
+        >
       | undefined
     >(undefined);
     const config = JSON.stringify([
@@ -110,6 +124,8 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       },
       props.text?.encoding,
       props.text?.workerUrl,
+      props.pdf?.engine,
+      props.pdf?.assetBase,
       props.fonts,
       props.workerUrl,
       props.markdownWorkerUrl,
@@ -144,6 +160,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
           const doc = viewer.current?.document;
           return doc && "setTextOptions" in doc ? doc : undefined;
         },
+        get pdf() {
+          const doc = viewer.current?.document;
+          return doc && "setPdfOptions" in doc ? doc : undefined;
+        },
         get markdown() {
           const doc = viewer.current?.document;
           return doc && "article" in doc ? doc : undefined;
@@ -156,27 +176,27 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       if (source == null || source === "") return;
       let live = true;
       const p = latest.current;
-      const instance = createViewer<ExcelView | TextView | MarkdownView>(
-        host.current!,
-        {
-          zoom: p.zoom,
-          plugins: [
-            excel({
-              ...p.excel,
-              fonts: p.fonts,
-              workerUrl: p.workerUrl,
-              onSelectionChange: (a) => latest.current.onSelectionChange?.(a),
-              onSheetChange: (name, index) =>
-                latest.current.onSheetChange?.(name, index),
-            }),
-            text(p.text),
-            markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
-          ],
-          onProgress: (phase) => {
-            if (live) latest.current.onProgress?.(phase);
-          },
+      const instance = createViewer<
+        ExcelView | TextView | PdfView | MarkdownView
+      >(host.current!, {
+        zoom: p.zoom,
+        plugins: [
+          excel({
+            ...p.excel,
+            fonts: p.fonts,
+            workerUrl: p.workerUrl,
+            onSelectionChange: (a) => latest.current.onSelectionChange?.(a),
+            onSheetChange: (name, index) =>
+              latest.current.onSheetChange?.(name, index),
+          }),
+          text(p.text),
+          pdf(p.pdf),
+          markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
+        ],
+        onProgress: (phase) => {
+          if (live) latest.current.onProgress?.(phase);
         },
-      );
+      });
       viewer.current = instance;
       instance.open(source, type).then(
         (view) => {
@@ -186,6 +206,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
             if (latest.current.text !== p.text)
               view.setTextOptions(latest.current.text);
             latest.current.onTextReady?.(view);
+          } else if ("setPdfOptions" in view) {
+            if (latest.current.pdf !== p.pdf)
+              view.setPdfOptions(latest.current.pdf);
+            latest.current.onPdfReady?.(view);
           } else if ("article" in view) {
             if (latest.current.markdown !== p.markdown)
               view.setStyles(latest.current.markdown);
@@ -233,6 +257,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       const doc = viewer.current?.document;
       if (doc && "setTextOptions" in doc) doc.setTextOptions(props.text);
     }, [props.text]);
+    useEffect(() => {
+      const doc = viewer.current?.document;
+      if (doc && "setPdfOptions" in doc) doc.setPdfOptions(props.pdf);
+    }, [props.pdf]);
     useEffect(() => {
       viewer.current?.setZoom(zoom);
     }, [zoom]);

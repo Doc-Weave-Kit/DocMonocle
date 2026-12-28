@@ -23,9 +23,11 @@ export interface Options<T extends DocumentView> {
 }
 export const maxBytes = 64 * 1024 * 1024;
 async function read(source: Source, signal: AbortSignal) {
+  let mime = source instanceof Blob ? source.type : "";
   let data: ArrayBuffer;
   if (typeof source === "string") {
     const response = await fetch(source, { signal });
+    mime = response.headers.get("content-type") || "";
     if (!response.ok) throw Error("HTTP " + response.status);
     if (Number(response.headers.get("content-length")) > maxBytes) {
       await response.body?.cancel();
@@ -65,7 +67,7 @@ async function read(source: Source, signal: AbortSignal) {
   signal.throwIfAborted();
   if (!data.byteLength || data.byteLength > maxBytes)
     throw Error("Empty or oversized document");
-  return data;
+  return { data, mime: mime.split(";")[0].trim().toLowerCase() };
 }
 export function createViewer<T extends DocumentView>(
   container: HTMLElement,
@@ -119,7 +121,25 @@ export function createViewer<T extends DocumentView>(
         let loaded: T;
         if (plugin.stream) loaded = await plugin.stream(host, source, context);
         else {
-          const data = await read(source, signal);
+          const { data, mime } = await read(source, signal);
+          if (!type) {
+            const signature = String.fromCharCode(
+              ...new Uint8Array(data, 0, Math.min(1024, data.byteLength)),
+            );
+            const match =
+              mime === "application/pdf" || signature.startsWith("%PDF-")
+                ? "pdf"
+                : mime ===
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                  ? "pptx"
+                  : undefined;
+            const detected =
+              match && options.plugins.find((p) => p.types.includes(match));
+            if (detected) {
+              plugin = detected;
+              context.type = match;
+            }
+          }
           progress("parsing");
           loaded = await plugin.load(host, data, context);
         }
@@ -148,3 +168,5 @@ export function createViewer<T extends DocumentView>(
 }
 
 export { text, type TextView, type TextOptions } from "../../text/src/index.js";
+
+export { pdf, type PdfView, type PdfOptions } from "../../pdf/src/index.js";

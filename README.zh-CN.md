@@ -193,3 +193,7 @@ const images = { "figures/chart.png": imageFile };
 行号默认关闭，传对象即开启。正文默认使用 CanvasText/Canvas 或 --docmonocle-color/--docmonocle-background。其余值展示默认配置。padding 可用单个数字，左内边距与分隔线 gap 相加，隐藏线条仍保留 gap，关闭行号则移除。宽度支持 CSS 像素或 auto。通过 props 或 setTextOptions 改样式无需重新加载。css 只能来自可信应用。
 
 Worker 默认流式解码 UTF-8 和带 BOM 的 UTF-16，可通过 encoding 指定编码、workerUrl 指定 CSP 允许的脚本。本地文件和通过强 ETag 与字节范围验证的远端文件支持稀疏定位。其他流及传统编码最多预览 16 MiB。内存输入本身已缓冲。极长行即使关闭自动换行也会分段显示。复制限于已渲染行。
+
+## PDF
+
+`<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` 默认使用浏览器原生预览。Core 注册 `pdf(options)`。输入上限 64 MiB。通过 `onPdfReady` 和 `view.state` 获取实际引擎、请求与生效配置、能力及警告。原生模式控制外边框和内边距。页码、缩放和工具栏参数仅作提示，浏览器负责密码、搜索、当前页、内部边框、间隔及面板。无法显示时可另开标签页或下载。隐藏控件不能限制文件访问。

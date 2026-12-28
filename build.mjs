@@ -137,3 +137,5 @@ await writeFile(
       " · 2,000 rows\t广州 → Kraków\n",
   ).join(""),
 );
+import { samplePdf } from "./tests/pdf-fixture.mjs";
+await writeFile("playground/dist/sample.pdf", samplePdf());

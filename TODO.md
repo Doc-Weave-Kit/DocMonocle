@@ -44,50 +44,9 @@ For each stage, add fixtures, tests and demo coverage, commit completed coherent
 
 ## PDF preview (stages 3 and 6)
 
-### Scope and architecture
+### Configuration follow-up
 
-- [ ] Add read-only PDF preview to the existing DocMonocle public entry points. Native browser preview is included by default; do not create three separate entry points.
-- [ ] Add PDF.js as an internally managed, lazy-loaded enhancement. DocMonocle maintainers select, pin and update a compatible, security-reviewed version; consumers do not install, import, register or select PDF.js themselves.
-- [ ] Keep PDF.js and its worker/resources out of the initial bundle. Ship matching local assets for offline deployment; no CDN or external network requests by default.
-- [ ] Reuse existing React/Core format detection, Shadow DOM, resource lifecycle, build and demo conventions. Preserve existing formats.
-- [ ] Do not implement a custom PDF parser or editor in this phase.
-
-### P0 — Configuration and capabilities
-
-- [ ] Add typed PDF options to existing viewer API; names below are proposed and may be aligned with existing conventions.
-- [ ] Default engine: native. Explicit pdfjs enables enhanced preview; optional auto mode selects enhanced preview when required capabilities or unsupported native environments justify it. Never silently load PDF.js in explicit native mode.
-
-```ts
-const pdfOptions = {
-  engine: "native", // native | pdfjs | auto
-  showToolbar: true,
-  showBorder: true,
-  showPageBorder: true,
-  showThumbnails: false,
-  showBookmarks: false,
-  showAttachments: false,
-  showSidebar: true,
-  padding: 16, // CSS px or { top, right, bottom, left }
-  pageGap: 12,
-  initialPage: 1,
-  initialZoom: "fit-width" // positive scale | fit-width | fit-page | actual-size
-};
-```
-
-- [ ] Independently configure menu/toolbar, outer border, page border, thumbnails, bookmarks, attachments, sidebar, padding and page gap. Support zero padding and per-side values. Proposed defaults above are not mandated except native engine.
-- [ ] Support initial sidebar panel, optional sidebar width, zoom bounds and responsive layout. Hide empty panels and collapse sidebar when all panels are disabled.
-- [ ] Allow runtime UI configuration changes without reopening the PDF where feasible. Maintain Shadow DOM isolation and existing style customization mechanisms.
-- [ ] Report actual backend, supported capabilities, warnings, and requested versus effective UI state. Hiding panels is not access control and must not modify PDF contents.
-
-### P1 — Native backend (default)
-
-- [ ] Detect PDF by MIME, extension and bounded signature detection; accept existing file input types.
-- [ ] Embed via iframe/object with managed Blob URLs. Support remote sources under existing source policy.
-- [ ] Apply outer container border and padding reliably. Use URL fragments for initial page, zoom, native toolbar and navigation hints where supported.
-- [ ] Explicitly document that browser-owned toolbar, thumbnails, bookmarks, attachment UI, live zoom, current page and search cannot be reliably controlled. Do not claim that hiding DocMonocle controls hides browser controls. Page border and page gap inside native viewer are not reliably controllable.
-- [ ] Disable unsupported custom controls and avoid misleading duplicate toolbars. Provide English capability warnings when requested controls cannot be honored.
-- [ ] Use navigator.pdfViewerEnabled as a hint only; iframe load does not prove rendering success. Provide open-in-new-tab/download or explicit enhanced preview fallback, especially on mobile.
-- [ ] Clean up Blob URLs and resources on replacement/unmount. Handle unavailable, corrupt and encrypted inputs as far as native capabilities allow.
+- [ ] Finish automatic engine selection and runtime configuration in the enhanced viewer. Verify native fallback on mobile and with damaged and encrypted files.
 
 ### P2 — Lazy PDF.js backend
 
