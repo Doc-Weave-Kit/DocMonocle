@@ -25,13 +25,28 @@ npm run dev
 
 ## 接入 React
 
-对于离线 React/Vite 项目，从最近一次成功的 [Build offline npm package 工作流](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml) 下载 Artifact，解压 ZIP，将其中的 `.tgz` 复制到业务项目的 `libs/` 目录，然后执行：
+### 离线接入（不访问外部 npm 仓库）
+
+1. 打开 [Build offline npm package 工作流](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml)，点击 **Run workflow**，选择目标分支，进入成功的运行记录。
+2. 下载 `docmonocle-offline-<commit>` Artifact，解压 ZIP，可在解压目录执行 `sha256sum -c SHA256SUMS` 校验。
+3. 将其中的 `.tgz` 复制到业务项目的 `libs/` 目录。在 React 18+ 及其他业务项目依赖已安装或可从本地缓存获得的前提下执行：
 
 ```sh
-npm install --offline ./libs/docmonocle-react-0.2.0.tgz
+npm install --offline --no-audit --no-fund --ignore-scripts ./libs/docmonocle-react-0.2.0.tgz
 ```
 
-文件名以实际下载的版本为准。离线包已内置第三方运行时依赖，仅保留 React 18 或更高版本的 peer dependency；业务项目其他依赖仍须在本地或 npm 缓存中可用。无需额外 CSS 或 Vite 插件。工作流验证离线安装及 Vite 生产构建，产物保留 30 天，不会自动创建 Release 或发布 npm。可访问 npm 仓库时，也可以在源码目录执行 `npm ci` 和 `npm pack`。
+文件名以实际版本为准。npm 会记录本地文件依赖；如果企业审批政策允许，将 tgz 和更新后的 package.json、锁文件一起提交到内部仓库，后续安装保留相同相对路径。离线包包含预编译 ES Modules、TypeScript 类型声明、Worker 脚本、PDF.js 资源以及已打包的解析库；React 仍是 peer dependency。本包不负责离线安装 React、Vite 或业务项目的其他依赖。无需额外 CSS 或 Vite 插件。
+
+使用 Vite 的 PDF 增强模式时，将完整目录复制到静态资源目录（升级时同步替换）：
+
+```sh
+mkdir -p public/pdfjs
+cp -R node_modules/@docmonocle/react/dist/pdfjs/. public/pdfjs/
+```
+
+应用位于站点对应基路径时可设置 `pdf={{ engine: "pdfjs", assetBase: "./pdfjs/" }}`；其他路由或子路径使用实际同源静态资源地址，例如 Vite 的 `import.meta.env.BASE_URL + "pdfjs/"`。保留 Worker、字体、CMaps、ICC、WASM 和许可证。原生 PDF 模式不需要复制这些资源。若 CSP 禁止 Blob Worker，按后文说明将相应 Worker 文件部署到同源地址并配置 URL。
+
+Push 和 Pull Request 仅编译测试，不生成离线包。仅手动运行时打包，在预先安装宿主项目依赖后使用空 npm 缓存验证离线安装，再验证 Vite 生产构建并上传。产物保留 30 天，不会自动创建 Release 或发布 npm。GitHub 托管构建本身仍需访问 npm；普通源码构建的 `npm ci && npm pack` 不等同于该离线发行包。
 
 ```tsx
 import { DocMonocle, type Source } from "@docmonocle/react"
