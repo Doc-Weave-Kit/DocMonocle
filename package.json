@@ -23,6 +23,7 @@
       "import": "./dist/excel.js"
     },
     "./text-worker.js": "./dist/text-worker.js",
+    "./pptx-worker.js": "./dist/pptx-worker.js",
     "./worker.js": "./dist/worker.js",
     "./markdown": {
       "types": "./dist/markdown/src/index.d.ts",

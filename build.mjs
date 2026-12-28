@@ -11,6 +11,15 @@ const textCode = (
   })
 ).outputFiles[0].text;
 await writeFile("dist/text-worker.js", textCode);
+const pptxCode = (
+  await build({
+    ...base,
+    entryPoints: ["packages/pptx/src/worker.ts"],
+    write: false,
+    minify: true,
+  })
+).outputFiles[0].text;
+await writeFile("dist/pptx-worker.js", pptxCode);
 const worker = await build({
   ...base,
   entryPoints: ["packages/excel/src/worker.ts"],
@@ -41,6 +50,7 @@ await build({
   external: ["react", "react/jsx-runtime"],
   define: {
     __TEXT_SOURCE__: JSON.stringify(textCode),
+    __PPTX_SOURCE__: JSON.stringify(pptxCode),
     __MARKDOWN_SOURCE__: JSON.stringify(markdownCode),
     __WORKER_SOURCE__: JSON.stringify(code),
   },
@@ -73,7 +83,7 @@ await writeFile("dist/THIRD_PARTY_NOTICES.txt", licenses.join("\n\n"));
 
 // The Pages artifact is self-contained and can be served under any project path.
 await copyFile("docs/preview.png", "playground/dist/preview.png");
-for (const file of ["index.html", "sample.xlsx", "sample.md"]) {
+for (const file of ["index.html", "sample.xlsx", "sample.md", "sample.pptx"]) {
   await copyFile("playground/" + file, "playground/dist/" + file);
 }
 await copyFile(

@@ -170,3 +170,5 @@ export function createViewer<T extends DocumentView>(
 export { text, type TextView, type TextOptions } from "../../text/src/index.js";
 
 export { pdf, type PdfView, type PdfOptions } from "../../pdf/src/index.js";
+
+export { pptx, type PptxView, type PptxOptions } from "../../pptx/src/index.js";

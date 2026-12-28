@@ -197,3 +197,14 @@ Worker 默认流式解码 UTF-8 和带 BOM 的 UTF-16，可通过 encoding 指�
 ## PDF
 
 `<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` 默认使用浏览器原生预览。Core 注册 `pdf(options)`。输入上限 64 MiB。通过 `onPdfReady` 和 `view.state` 获取实际引擎、请求与生效配置、能力及警告。原生模式控制外边框和内边距。页码、缩放和工具栏参数仅作提示，浏览器负责密码、搜索、当前页、内部边框、间隔及面板。无法显示时可另开标签页或下载。隐藏控件不能限制文件访问。
+
+## PowerPoint
+
+演示页选择 PPTX。封面链接可跳到图表和表格页，文件还包含图片和隐藏的附录。
+
+```tsx
+<DocMonocle source={file} pptx={{ initialSlide: 1, showThumbnails: true,
+  showHiddenSlides: false, onSlideChange: n => console.log(n) }} />
+```
+
+Core 注册 `pptx(options)`。通过 `ref.current.pptx` 或 `onPptxReady` 获取 slide、slideCount、goToSlide(1)、setPptxOptions。页码按当前可见顺序从 1 开始。支持方向键、Page Up/Down、Home/End 和缩略图导航。严格 CSP 下可通过 workerUrl 指定 pptx-worker.js。按保存坐标还原主题、占位符、常用形状、富文本、组合、PNG/JPEG、表格及图表缓存。不会刷新外部数据，不支持的图表在原位提示。字体替代、复杂几何、自动适配、编号、特效和表格主题可能有差异。仅静态预览，不播放动画或媒体。限制为输入 64 MiB、2,000 张幻灯片、30,000 个对象和 250,000 个文本片段。

@@ -241,3 +241,14 @@ The worker streams UTF-8 or BOM-tagged UTF-16 by default. Set encoding to overri
 ## PDF
 
 `<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` uses the browser by default. Core registers `pdf(options)`. The input limit is 64 MiB. See `onPdfReady` and `view.state` for the actual engine, requested and effective settings, capabilities and warnings. Native mode controls the outer border and padding. Page, zoom and toolbar fragments are hints only. Browser controls, password prompts, search, current page, internal borders, gaps and panels are browser-owned. Open/download links remain available even if the iframe cannot display the PDF. A hidden control never prevents file access.
+
+## PowerPoint
+
+Select **PPTX** in the demo. Click the cover link to see a cached chart and a table. The sample also includes a picture and a hidden appendix.
+
+```tsx
+<DocMonocle source={file} pptx={{ initialSlide: 1, showThumbnails: true,
+  showHiddenSlides: false, onSlideChange: n => console.log(n) }} />
+```
+
+Register `pptx(options)` in Core. Use `ref.current.pptx` or `onPptxReady` for slide, slideCount, goToSlide(1) and setPptxOptions. Slide numbers refer to the visible sequence. Arrow keys, Page Up/Down, Home/End and thumbnails navigate. Set workerUrl for an external pptx-worker.js under CSP. Local layout uses slide coordinates, themes, placeholder inheritance, common DrawingML shapes, text runs, groups, PNG/JPEG, tables and saved chart data. No external charts are refreshed. Unsupported charts show a message in place. Font substitution, complex geometry, autofit, numbering, effects and table themes may differ. Static preview skips animation and active media. Maximum 64 MiB input, 2,000 slides, 30,000 objects and 250,000 runs.

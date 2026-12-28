@@ -30,11 +30,8 @@ For each stage, add fixtures, tests and demo coverage, commit completed coherent
 
 ## 3–9. Document preview work
 
-### PPTX (stages 4–5)
-
-- [ ] Parse presentation, slides, masters, layouts, themes, placeholders and inheritance; respect slide dimensions, ordering and hidden slides.
-- [ ] Render saved static slide content at fixed coordinates: rich text, images, shapes, transforms, groups, stacking, clipping and links; support thumbnails and navigation.
-- [ ] Improve DrawingML shapes, fills, gradients, shadows, tables and charts using saved caches where available; support master/layout fidelity and provide in-place English diagnostics for unsupported content. Defer animation and active media.
+### PPTX fidelity checks
+- [ ] Compare complex masters, placeholder inheritance, nested transforms, numbering, autofit and table themes with saved desktop PowerPoint exports. Extend unsupported custom paths, connectors and effects based on those comparisons. Keep animation and active media deferred.
 
 ### DOCX (stages 7–9)
 

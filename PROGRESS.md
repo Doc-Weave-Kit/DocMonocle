@@ -4,7 +4,7 @@
 
 Scope stops before DOCX. See TODO.md for open acceptance work.
 
-Native PDF signature selection, capability reporting and URL disposal passed Chromium tests. Next: PPTX worker and fixed-layout viewer, then PDF.js and cross-format checks.
+PPTX worker, fixed-coordinate preview and demo are implemented. Chromium tests pass for saved chart values, unsupported chart notices, table, picture, hidden slide and navigation. Next: optional PDF.js, offline assets, configuration, tests and final regressions. Keep the open fidelity checks in TODO.md.
 
 ## Excel manual review
 

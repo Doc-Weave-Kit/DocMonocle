@@ -74,6 +74,7 @@ function App() {
             <option value="./sample.xlsb">XLSB</option>
             <option value="./sample.txt">TXT</option>
             <option value="./sample.pdf">PDF</option>
+            <option value="./sample.pptx">PPTX</option>
             <option value="./sample.md">MD</option>
           </select>
         </label>
@@ -85,11 +86,11 @@ function App() {
           <input
             type="file"
             multiple
-            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,.txt,.log,.pdf,image/*"
+            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,.txt,.log,.pdf,.pptx,image/*"
             onChange={(e) => {
               const files = Array.from(e.target.files);
               const file = files.find((f) =>
-                /\.(xlsx|xlsb|csv|tsv|txt|log|md|markdown)$/i.test(f.name),
+                /\.(xlsx|xlsb|csv|tsv|txt|log|pdf|pptx|md|markdown)$/i.test(f.name),
               );
               const images = Object.fromEntries(
                 files
