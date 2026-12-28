@@ -58,8 +58,12 @@ test("stream before EOF, cancellation, chunk boundaries and clean replacement", 
   const p = await preview(t);
   const { createServer } = await import("node:http");
   const server = createServer((req, res) => {
-    res.writeHead(200, { "Access-Control-Allow-Origin": "*" });
-    res.write("early\r");
+    res.writeHead(200, {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "text/plain;charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.write(req.url === "/slow.txt" ? "early\n".repeat(1000) : "early\r");
     if (req.url === "/split.txt") {
       const bytes = Buffer.from("\n字\nlast");
       res.write(bytes.subarray(0, 2));

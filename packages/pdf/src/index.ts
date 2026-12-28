@@ -1,3 +1,4 @@
+import { enhanced } from "./enhanced.js";
 import type { Context, Plugin, DocumentView } from "../../core/src/index.js";
 import {
   dim,
@@ -11,6 +12,14 @@ export type Panel = "thumbnails" | "bookmarks" | "attachments";
 export interface PdfOptions {
   engine?: "native" | "pdfjs" | "auto";
   assetBase?: string;
+  maxPages?: number;
+  maxCanvasPixels?: number;
+  maxAttachments?: number;
+  maxAttachmentBytes?: number;
+  previewAttachments?: boolean;
+  onPassword?: (submit: (password: string) => void, incorrect: boolean) => void;
+  onAttachments?: (items: PdfAttachment[]) => void;
+  onOutline?: (items: PdfBookmark[]) => void;
   showToolbar?: boolean;
   showBorder?: boolean;
   showPageBorder?: boolean;
@@ -40,8 +49,25 @@ export interface PdfState {
   pages?: number;
   zoom?: number;
 }
+export interface PdfAttachment {
+  name: string;
+  size?: number;
+  id: string;
+}
+export interface PdfBookmark {
+  title: string;
+  items: PdfBookmark[];
+  activate: () => void;
+}
 export interface PdfView extends DocumentView {
   readonly state: PdfState;
+  goToPage?(n: number): void;
+  zoomTo?(zoom: PdfZoom): void;
+  rotate?(): void;
+  search?(query: string): Promise<number | undefined>;
+  openPanel?(which: Panel): void;
+  downloadAttachment?(id: string): Promise<void>;
+  cancel?(): void;
   setPdfOptions(options?: PdfOptions): void;
 }
 export function frame(node: HTMLElement, o: PdfOptions) {
@@ -162,8 +188,13 @@ export function pdf(o: PdfOptions = {}): Plugin<PdfView> {
       )
         throw Error("Invalid PDF header");
       const root = host.attachShadow({ mode: "open" });
-      if (o.engine === "pdfjs")
-        throw Error("Enhanced PDF preview is not installed");
+      if (
+        o.engine === "pdfjs" ||
+        (o.engine === "auto" &&
+          (needsControls(o) || navigator.pdfViewerEnabled === false))
+      ) {
+        return enhanced(root, data, o, ctx);
+      }
       return native(root, data, o, ctx);
     },
   };

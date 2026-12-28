@@ -2,15 +2,15 @@
 
 [**Live demo ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Roadmap](TODO.md)
 
-Read-only XLSX, XLSB, CSV, TSV and Markdown preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The preview component has no ribbon, formula bar, search box or editing tools.
+Read-only XLSX, XLSB, CSV, TSV, Markdown, TXT, LOG, PDF and PPTX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The spreadsheet view has no ribbon or formula bar.
 
-**Preview goals.** Excel and the planned Word and PowerPoint viewers prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The planned PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
+**Preview goals.** Excel, PowerPoint and the planned Word viewer prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
 
 [Download ten Excel review workbooks](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [Manual checklist in Chinese](tests/fixtures/README.md)
 
 ![DocMonocle playground showing a workbook with frozen headers, value filters and two visible sheets](docs/preview.png)
 
-Choose XLSX, CSV, XLSB or MD from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
+Choose XLSX, CSV, XLSB, MD, TXT, PDF or PPTX from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
 
 ## Try the example
 
@@ -241,6 +241,22 @@ The worker streams UTF-8 or BOM-tagged UTF-16 by default. Set encoding to overri
 ## PDF
 
 `<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` uses the browser by default. Core registers `pdf(options)`. The input limit is 64 MiB. See `onPdfReady` and `view.state` for the actual engine, requested and effective settings, capabilities and warnings. Native mode controls the outer border and padding. Page, zoom and toolbar fragments are hints only. Browser controls, password prompts, search, current page, internal borders, gaps and panels are browser-owned. Open/download links remain available even if the iframe cannot display the PDF. A hidden control never prevents file access.
+
+### Optional enhanced preview
+
+Choose PDF → Full viewer in the demo. The compatibility build of PDF.js 6.5.438 ships with the package. Copy the complete dist/pdfjs/ directory to a same-origin static asset directory. The default assetBase is relative to the page. Serve .mjs as JavaScript over HTTP(S), preserving the worker, fonts, CMaps, ICC, Wasm and notices. CSP needs to allow same-origin modules, workers and resource requests, inline styles and fonts. See [deployment notes](docs/preview-api.md). Native deployments can omit this directory.
+
+```tsx
+<DocMonocle source={file} pdf={{
+  engine: "pdfjs", assetBase: "./pdfjs/",
+  showToolbar: true, showSidebar: true, showBorder: true, showPageBorder: true,
+  showThumbnails: true, showBookmarks: true, showAttachments: true,
+  previewAttachments: true, initialPanel: "thumbnails", sidebarWidth: 190,
+  padding: 16, pageGap: 12, initialPage: 1, initialZoom: "fit-width"
+}} />
+```
+
+The default engine is native. Select auto to use enhanced rendering when native support is unavailable or specific controls are needed. Explicit pdfjs mode always requests it. Thumbnails, bookmarks, attachments and attachment preview default to off. Use goToPage, zoomTo, rotate, search, openPanel, downloadAttachment and cancel on the enhanced view. setPdfOptions updates presentation in place. Reopen to switch engines. Attachment preview is one level deep, with default limits of 50 entries and 16 MiB per file.
 
 ## PowerPoint
 

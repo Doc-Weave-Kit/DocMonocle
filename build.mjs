@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { zipSync } from "fflate";
-import { copyFile, rm, writeFile, readFile } from "node:fs/promises";
+import { cp, mkdir, copyFile, rm, writeFile, readFile } from "node:fs/promises";
 const base = { bundle: true, target: "es2022", legalComments: "inline" };
 const textCode = (
   await build({
@@ -63,9 +63,24 @@ await build({
   outfile: "playground/dist/app.js",
   define: { "process.env.NODE_ENV": '"production"' },
 });
+const pdfSource = "node_modules/pdfjs-dist/";
+await mkdir("dist/pdfjs");
+for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"])
+  await copyFile(pdfSource + "legacy/build/" + file, "dist/pdfjs/" + file);
+for (const dir of ["cmaps", "wasm", "iccs", "standard_fonts", "LICENSE"])
+  await cp(pdfSource + dir, "dist/pdfjs/" + dir, { recursive: true });
+await cp("dist/pdfjs", "playground/dist/pdfjs", { recursive: true });
 const licenses = ["saxes\n" + (await readFile("licenses/saxes.txt", "utf8"))];
 licenses.push(await readFile("licenses/poi.txt", "utf8"));
-for (const name of ["marked", "fflate", "saxes", "xmlchars", "ssf", "frac"]) {
+for (const name of [
+  "pdfjs-dist",
+  "marked",
+  "fflate",
+  "saxes",
+  "xmlchars",
+  "ssf",
+  "frac",
+]) {
   const folder = "node_modules/" + name + "/";
   for (const file of [
     "LICENSE",

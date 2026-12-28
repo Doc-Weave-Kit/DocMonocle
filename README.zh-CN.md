@@ -2,15 +2,15 @@
 
 [**在线演示 ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [English](README.md) · [架构设计](docs/architecture.md) · [后续计划](TODO.md)
 
-浏览器端只读 XLSX、XLSB、CSV、TSV 和 Markdown 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。组件只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
+浏览器端只读 XLSX、XLSB、CSV、TSV、Markdown、TXT、LOG、PDF 和 PPTX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。表格预览只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
 
-**还原目标**　Excel 和未来的 Word、PowerPoint 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。未来的 PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
+**还原目标**　Excel、PowerPoint 和未来的 Word 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
 
 [下载 10 份 Excel 验收样例及清单](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [逐项核对说明](tests/fixtures/README.md)
 
 ![示例工作簿](docs/preview.png)
 
-在演示页的 Sample 下拉框选择 XLSX、CSV、XLSB 或 MD 即可切换内置样例。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
+在演示页的 Sample 下拉框选择 XLSX、CSV、XLSB、MD、TXT、PDF 或 PPTX 即可切换内置样例。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
 
 ## 运行示例
 
@@ -197,6 +197,22 @@ Worker 默认流式解码 UTF-8 和带 BOM 的 UTF-16，可通过 encoding 指�
 ## PDF
 
 `<DocMonocle source={file} pdf={{ padding: 0, showBorder: false, initialPage: 2 }} />` 默认使用浏览器原生预览。Core 注册 `pdf(options)`。输入上限 64 MiB。通过 `onPdfReady` 和 `view.state` 获取实际引擎、请求与生效配置、能力及警告。原生模式控制外边框和内边距。页码、缩放和工具栏参数仅作提示，浏览器负责密码、搜索、当前页、内部边框、间隔及面板。无法显示时可另开标签页或下载。隐藏控件不能限制文件访问。
+
+### 可选增强预览
+
+在演示页选择 PDF → Full viewer。使用自带的 PDF.js 6.5.438 兼容构建。无需用户额外安装，部署时将包内 dist/pdfjs/ 整个目录复制到站点同源静态目录。默认地址相对于页面，支持自定义 assetBase。请使用 HTTP(S)，以 JavaScript MIME 提供 .mjs，保留 worker、字体、CMaps、ICC、Wasm 和许可证。CSP 需允许同源模块、Worker、资源请求、内嵌样式和字体。详见[部署说明](docs/preview-api.md)。原生模式无需复制增强资源。
+
+```tsx
+<DocMonocle source={file} pdf={{
+  engine: "pdfjs", assetBase: "./pdfjs/",
+  showToolbar: true, showSidebar: true, showBorder: true, showPageBorder: true,
+  showThumbnails: true, showBookmarks: true, showAttachments: true,
+  previewAttachments: true, initialPanel: "thumbnails", sidebarWidth: 190,
+  padding: 16, pageGap: 12, initialPage: 1, initialZoom: "fit-width"
+}} />
+```
+
+默认使用 native。auto 会在原生预览不可用或需要精细控制时选择增强模式，pdfjs 强制增强。缩略图、书签、附件及附件预览默认关闭。可调用 goToPage、zoomTo、rotate、search、openPanel、downloadAttachment、cancel。setPdfOptions 更新界面，引擎切换需重新打开。附件单层预览，默认每个最多 16 MiB，最多 50 个。浏览器显示的结果不能替代原文件验收。
 
 ## PowerPoint
 

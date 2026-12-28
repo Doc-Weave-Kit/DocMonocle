@@ -4,7 +4,7 @@
 
 Scope stops before DOCX. See TODO.md for open acceptance work.
 
-PPTX worker, fixed-coordinate preview and demo are implemented. Chromium tests pass for saved chart values, unsupported chart notices, table, picture, hidden slide and navigation. Next: optional PDF.js, offline assets, configuration, tests and final regressions. Keep the open fidelity checks in TODO.md.
+Enhanced PDF is wired through the existing React/Core entry points with same-origin assets. Chromium and Firefox exercised all three new preview formats and the dependency audit reported no findings. Next: cross-engine checks, large-file and resource lifecycle tests, offline packaging, full regression and demo verification. See docs/validation.md for evidence.
 
 ## Excel manual review
 

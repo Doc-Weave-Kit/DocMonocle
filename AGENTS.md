@@ -8,3 +8,5 @@
 - For rendering changes inspect the playground with sample.xlsx. Distinguish browser smoke tests from Excel reference comparisons.
 - Update both README files for public API changes. Keep generated dist output out of Git.
 - For text, preserve streaming and the distinction between an attached viewport and a completed read. Run node --test tests/text-benchmark.mjs separately with at least 1.1 GiB free. Keep byte checkpoints decoder-safe and the mounted row count bounded.
+- Keep PDF.js and its matching worker outside the initial JavaScript bundle. Ship the local resource tree with its licenses and test URLs under a subpath. Keep browser-owned PDF controls separate from enhanced features. Recheck the upstream advisories on upgrades.
+- PPTX uses an independent worker and fixed slide coordinates. Use saved chart caches only. Compare the thumbnail and active rendering together. Unsupported objects must identify the affected area.

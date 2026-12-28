@@ -32,6 +32,25 @@ function App() {
     style: "solid",
     color: "#dddddd",
   });
+  const isPdf = /\.pdf$/i.test(name),
+    slides = /\.pptx$/i.test(name);
+  const [pptx, setPptx] = useState({
+    showThumbnails: true,
+    showHiddenSlides: false,
+  });
+  const [pdf, setPdf] = useState({
+    engine: "native",
+    showToolbar: true,
+    showBorder: true,
+    showPageBorder: true,
+    showSidebar: true,
+    showThumbnails: false,
+    showBookmarks: false,
+    showAttachments: false,
+    previewAttachments: false,
+    padding: 16,
+    pageGap: 12,
+  });
   const md = /\.(md|markdown)$/i.test(name);
   const [header, setHeader] = useState(false);
   const [row, setRow] = useState("1");
@@ -90,7 +109,9 @@ function App() {
             onChange={(e) => {
               const files = Array.from(e.target.files);
               const file = files.find((f) =>
-                /\.(xlsx|xlsb|csv|tsv|txt|log|pdf|pptx|md|markdown)$/i.test(f.name),
+                /\.(xlsx|xlsb|csv|tsv|txt|log|pdf|pptx|md|markdown)$/i.test(
+                  f.name,
+                ),
               );
               const images = Object.fromEntries(
                 files
@@ -254,7 +275,63 @@ function App() {
           )}
         </div>
       )}
+      {isPdf && (
+        <div className="options controls">
+          <Fields
+            value={pdf}
+            change={setPdf}
+            names="engine showToolbar showBorder showPageBorder showSidebar showThumbnails showBookmarks showAttachments previewAttachments padding pageGap"
+          />
+          <button
+            onClick={() =>
+              setPdf({
+                ...pdf,
+                engine: "pdfjs",
+                showToolbar: false,
+                showBorder: false,
+                showPageBorder: false,
+                padding: 0,
+                pageGap: 0,
+                showSidebar: false,
+              })
+            }
+          >
+            Minimal
+          </button>
+          <button
+            onClick={() =>
+              setPdf({
+                ...pdf,
+                engine: "pdfjs",
+                showToolbar: true,
+                showBorder: true,
+                showPageBorder: true,
+                padding: 16,
+                pageGap: 12,
+                showSidebar: true,
+                showThumbnails: true,
+                showBookmarks: true,
+                showAttachments: true,
+                previewAttachments: true,
+              })
+            }
+          >
+            Full viewer
+          </button>
+        </div>
+      )}
+      {slides && (
+        <div className="options controls">
+          <Fields
+            value={pptx}
+            change={setPptx}
+            names="showThumbnails showHiddenSlides"
+          />
+        </div>
+      )}
       <DocMonocle
+        pptx={slides ? pptx : undefined}
+        pdf={isPdf ? pdf : undefined}
         text={
           plain
             ? { ...opts, lineNumbers: { ...numbers, separator: rule } }
@@ -305,6 +382,7 @@ createRoot(document.querySelector("main")).render(<App />);
 
 function Fields({ value, change, names, prefix = "" }) {
   const lists = {
+    engine: ["native", "pdfjs", "auto"],
     fontFamily: ["monospace", "Arial", "Georgia"],
     textAlign: ["left", "center", "right"],
     style: ["solid", "dashed", "dotted"],
@@ -315,7 +393,10 @@ function Fields({ value, change, names, prefix = "" }) {
     return (
       <label key={k}>
         {prefix}
-        {k === "visible" ? "" : k[0].toUpperCase() + k.slice(1)}
+        {k === "visible"
+          ? ""
+          : k[0].toUpperCase() +
+            k.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}
         {lists[k] ? (
           <select value={v} onChange={(e) => set(e.target.value)}>
             {lists[k].map((x) => (

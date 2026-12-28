@@ -9,13 +9,13 @@ Preserve the saved content and its meaning. A missing number, a reversed sign, a
 - **Excel, Word and PowerPoint** share a content and layout standard. Keep text, values, units, labels, borders, connectors and figures readable and associated with the right objects. Preserve table structure, reading order, grouping and the relative positions of key elements. Small differences in glyph metrics, line breaks, spacing, stroke widths or colors are acceptable when meaning and legibility survive. Pixel matching is unnecessary.
 - **PDF** targets the closest possible reproduction of every page at the same scale. Preserve page boxes, text and glyph positions, vector paths, images, colors, layering and clipping. Use embedded fonts when available. Accept unavoidable differences from a missing font only where substitution affects the result. A missing font does not excuse unrelated geometry errors or lost content.
 
-Spreadsheet and Markdown previews are available. Use the [Excel review set](../tests/fixtures/README.md) to compare the same saved files in the preview and Excel. Screenshot measurements can help diagnose an issue. They do not determine acceptance.
+Spreadsheet, Markdown, text, PDF and presentation previews are available. Use the [Excel review set](../tests/fixtures/README.md) to compare the same saved files in the preview and Excel. Screenshot measurements can help diagnose an issue. They do not determine acceptance.
 
 ## Lifecycle
 
 The React adapter owns an empty host and the loading overlay. A source or parser configuration change creates a fresh viewer. Its AbortController owns the fetch, parser worker, registered fonts and current document. Each open gets a separate DOM node. Cleanup invalidates pending callbacks, closes menus, disconnects observers, cancels frames, releases image URLs and removes the node.
 
-The core owns transport, progress phases and plugin selection. It accepts a type hint or selects the first registered plugin. Each plugin implements load and returns a DocumentView with setZoom and destroy. Format-specific commands live on the returned object. The React adapter registers both spreadsheet and Markdown plugins. An explicit hint takes precedence over an inferred File or URL extension.
+The core owns transport, progress phases and plugin selection. It accepts a type hint or selects the first registered plugin. Each plugin implements load and returns a DocumentView with setZoom and destroy. Format-specific commands live on the returned object. The React adapter registers spreadsheet, text, PDF, slide and Markdown plugins. An explicit hint takes precedence over an inferred File or URL extension.
 
 ## Excel
 
@@ -44,13 +44,13 @@ Markdown and delimited grids each attach an open shadow root. Application classe
 
 ## Extension points
 
-| Planned plugin | Layout model | Reuse |
+| Format | Layout model | Reuse |
 | --- | --- | --- |
 | Word | paginated paragraphs and tables | package relationships, font metrics |
 | PowerPoint | fixed slide coordinates | package relationships, geometry, SVG |
 | PDF | page display lists | viewport, resource lifecycle |
 
-Add an independent model and renderer per format. Register a plugin with its own type identifiers. Keep sheet commands out of DocumentView. These planned plugins are not exported yet.
+Add an independent model and renderer per format. Register a plugin with its own type identifiers. Keep sheet commands out of DocumentView. Word is deferred. See [preview API](preview-api.md) for the implemented engines.
 
 ## Text
 

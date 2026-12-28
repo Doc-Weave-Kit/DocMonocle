@@ -2,6 +2,7 @@ export type Source = string | Blob | ArrayBuffer | Uint8Array;
 export type Phase = "loading" | "parsing" | "rendering" | "ready";
 export interface Context {
   sourceUrl?: string;
+  attachmentPlugins?: Plugin[];
   signal: AbortSignal;
   progress: (phase: Phase) => void;
   zoom: number;
@@ -112,6 +113,9 @@ export function createViewer<T extends DocumentView>(
       try {
         progress("loading");
         const context: Context = {
+          attachmentPlugins: options.plugins.filter(
+            (p) => !p.types.includes("pdf"),
+          ),
           sourceUrl: typeof source === "string" ? source : undefined,
           signal,
           type,
