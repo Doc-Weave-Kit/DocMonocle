@@ -1,8 +1,8 @@
 # Work in progress
 
-## DOCX
+## Word reference review
 
-Worker model ready. Next wire the viewer, exercise pagination, malformed input and demo, then update validation and publish.
+Resume with paired desktop Word exports for the [open cases](TODO.md#docx-fidelity-checks). Record the Office version, installed fonts, page and affected object in [validation](docs/validation.md). Browser checks alone cannot establish desktop layout fidelity.
 
 ## Excel manual review
 

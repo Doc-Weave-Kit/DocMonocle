@@ -13,11 +13,11 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 ### PPTX fidelity checks
 - [ ] Compare complex masters, placeholder inheritance, nested transforms, numbering, autofit and table themes with saved desktop PowerPoint exports. Extend unsupported custom paths, connectors and effects based on those comparisons. Keep animation and active media deferred.
 
-### DOCX (active)
+### DOCX fidelity checks
 
-- [ ] Parse document, styles, numbering, relationships, sections and themes; render rich text, paragraphs, lists, images and links in continuous layout.
-- [ ] Add page layout, sections, margins, headers/footers, breaks, page numbering, tables, merged cells and repeated headers; implement pagination with explicit font/compatibility limitations.
-- [ ] Add floating images, text wrapping, text boxes, multi-column layout, footnotes, bookmarks and saved field results; warn on unsupported content rather than silently omitting it. Defer macros and complex active objects.
+- [ ] Compare saved Word exports with the preview for font fallback, mixed scripts, table themes, oversized merged rows and headings kept with following paragraphs.
+- [ ] Improve exact floating positions, wrapping contours, continuous section breaks, balanced columns, per-page footnotes and custom page numbering. Check large files and late font loads.
+- [ ] Extend coverage for alternate image formats, equations and embedded drawings. Active objects and macros stay disabled.
 
 ## PDF acceptance
 

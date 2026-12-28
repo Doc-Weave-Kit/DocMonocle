@@ -2,15 +2,15 @@
 
 [**Live demo ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Roadmap](TODO.md)
 
-Read-only XLSX, XLSB, CSV, TSV, Markdown, TXT, LOG, PDF and PPTX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The spreadsheet view has no ribbon or formula bar.
+Read-only XLSX, XLSB, CSV, TSV, Markdown, TXT, LOG, PDF, PPTX and DOCX preview for the browser. React provides the host and loading state. A TypeScript engine draws the visible worksheet with SVG. The spreadsheet view has no ribbon or formula bar.
 
-**Preview goals.** Excel, PowerPoint and the planned Word viewer prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
+**Preview goals.** Excel, PowerPoint and the Word viewer prioritize correct content, readable text and the relationships between labels, lines, data and objects. Small layout differences are acceptable when meaning is preserved. The PDF viewer targets faithful page reproduction, allowing unavoidable changes from unavailable fonts. See [preview goals](docs/architecture.md#preview-goals).
 
 [Download ten Excel review workbooks](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [Manual checklist in Chinese](tests/fixtures/README.md)
 
 ![DocMonocle playground showing a workbook with frozen headers, value filters and two visible sheets](docs/preview.png)
 
-Choose XLSX, CSV, XLSB, MD, TXT, PDF or PPTX from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
+Choose XLSX, CSV, XLSB, MD, TXT, PDF, PPTX or DOCX from the Sample menu to open a bundled preview. Use **Open file** to preview a file locally in your browser. To update GitHub Pages, run `npm run build` and publish the contents of `playground/dist/`, including `.nojekyll`, to the root of the `gh-pages` branch.
 
 ## Try the example
 
@@ -268,3 +268,14 @@ Select **PPTX** in the demo. Click the cover link to see a cached chart and a ta
 ```
 
 Register `pptx(options)` in Core. Use `ref.current.pptx` or `onPptxReady` for slide, slideCount, goToSlide(1) and setPptxOptions. Slide numbers refer to the visible sequence. Arrow keys, Page Up/Down, Home/End and thumbnails navigate. Set workerUrl for an external pptx-worker.js under CSP. Local layout uses slide coordinates, themes, placeholder inheritance, common DrawingML shapes, text runs, groups, PNG/JPEG, tables and saved chart data. No external charts are refreshed. Unsupported charts show a message in place. Font substitution, complex geometry, autofit, numbering, effects and table themes may differ. Static preview skips animation and active media. Maximum 64 MiB input, 2,000 slides, 30,000 objects and 250,000 runs.
+
+## Word preview
+
+Choose **DOCX** in the demo. Pages fit the viewer by default. Use `layout: "continuous"` to read each section without page breaks.
+
+```tsx
+<DocMonocle source={file} docx={{ layout: "pages", fitWidth: true, showHeaderFooter: true }}
+  onDocxReady={view => console.log(view.pageCount)} />
+```
+
+Register `docx(options)` from `@docmonocle/react/core` outside React. See [options and limitations](docs/preview-api.md#word).

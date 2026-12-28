@@ -2,15 +2,15 @@
 
 [**在线演示 ↗**](https://doc-weave-kit.github.io/DocMonocle/) · [English](README.md) · [架构设计](docs/architecture.md) · [后续计划](TODO.md)
 
-浏览器端只读 XLSX、XLSB、CSV、TSV、Markdown、TXT、LOG、PDF 和 PPTX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。表格预览只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
+浏览器端只读 XLSX、XLSB、CSV、TSV、Markdown、TXT、LOG、PDF、PPTX 和 DOCX 预览组件。React 管理容器和加载状态，独立的 TypeScript 引擎用 SVG 绘制当前可见的表格。表格预览只显示工作表、行号、列名、滚动条和底部标签。下图顶部的文件选择器属于演示页。
 
-**还原目标**　Excel、PowerPoint 和未来的 Word 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
+**还原目标**　Excel、PowerPoint 和Word 预览以内容正确、关键要素清晰为准。文字、数字、单位、标签、线条和图表必须对应正确。在不影响阅读和含义的前提下，允许字距、换行和线宽等细节有差异，无需逐像素一致。PDF 预览则尽量逐页精确还原文字位置、图形、图像、颜色与裁剪，仅接受缺少字体引起的不可避免的差异。详见[架构设计](docs/architecture.md#preview-goals)。
 
 [下载 10 份 Excel 验收样例及清单](https://doc-weave-kit.github.io/DocMonocle/excel-review.zip) · [逐项核对说明](tests/fixtures/README.md)
 
 ![示例工作簿](docs/preview.png)
 
-在演示页的 Sample 下拉框选择 XLSX、CSV、XLSB、MD、TXT、PDF 或 PPTX 即可切换内置样例。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
+在演示页的 Sample 下拉框选择 XLSX、CSV、XLSB、MD、TXT、PDF、PPTX 或 DOCX 即可切换内置样例。点击 **Open file** 可在浏览器本地预览自己的文件。更新演示时，运行 `npm run build`，将 `playground/dist/` 中的文件（包括 `.nojekyll`）发布到 `gh-pages` 分支根目录。
 
 ## 运行示例
 
@@ -224,3 +224,14 @@ Worker 默认流式解码 UTF-8 和带 BOM 的 UTF-16，可通过 encoding 指�
 ```
 
 Core 注册 `pptx(options)`。通过 `ref.current.pptx` 或 `onPptxReady` 获取 slide、slideCount、goToSlide(1)、setPptxOptions。页码按当前可见顺序从 1 开始。支持方向键、Page Up/Down、Home/End 和缩略图导航。严格 CSP 下可通过 workerUrl 指定 pptx-worker.js。按保存坐标还原主题、占位符、常用形状、富文本、组合、PNG/JPEG、表格及图表缓存。不会刷新外部数据，不支持的图表在原位提示。字体替代、复杂几何、自动适配、编号、特效和表格主题可能有差异。仅静态预览，不播放动画或媒体。限制为输入 64 MiB、2,000 张幻灯片、30,000 个对象和 250,000 个文本片段。
+
+## Word 预览
+
+演示页选择 **DOCX**。默认按页显示并自适应宽度，设置 `layout: "continuous"` 可以按节连续阅读。
+
+```tsx
+<DocMonocle source={file} docx={{ layout: "pages", fitWidth: true, showHeaderFooter: true }}
+  onDocxReady={view => console.log(view.pageCount)} />
+```
+
+非 React 项目可以从 `@docmonocle/react/core` 注册 `docx(options)`。支持 `goToPage(2)`、`setZoom(1.2)` 和 `setDocxOptions(options)`。输入上限为 64 MiB。分页依赖浏览器字体，复杂浮动对象和分栏可能发生偏移。脚注集中在文末，超高合并行可能撑高页面。详见[接口与限制](docs/preview-api.md#word)。

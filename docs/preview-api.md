@@ -23,3 +23,19 @@ The enhanced viewer reserves page slots, corrects unknown dimensions as pages ar
 Attachment preview uses registered supported plugins. A nested PDF disables further attachment access. ZIP and other unsupported formats are download-only. The attachment byte check applies to bytes returned by PDF.js. It does not bound the worker's allocation while decompressing an individual stream. No document scripting engine, form submission or launch action is enabled by the enhanced viewer. Treat files as untrusted and enforce server-side limits separately. Hiding a panel is a visual preference only.
 
 PDF.js is distributed under Apache-2.0. Retain THIRD_PARTY_NOTICES.txt and resource licenses. The compatibility build supplies missing JavaScript APIs on Chromium 140. Review [release notes](https://github.com/mozilla/pdf.js/releases) and [advisories](https://github.com/mozilla/pdf.js/security/advisories) when updating both the pinned dependency and runtime version check.
+
+## Word
+
+Use the `docx` type for raw bytes. Files and URLs with a .docx extension are detected automatically. The React ref exposes `docx` and the ready callback is `onDocxReady`. The Core plugin is `docx(options)`.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| layout | pages | continuous creates one reading surface per section, skipping pagination |
+| fitWidth | true | Shrink wide pages before applying user zoom |
+| showHeaderFooter | true | Include header and footer content |
+| workerUrl | embedded | Supply the matching docx-worker.js for a restricted worker policy |
+| className, css | empty | Trusted application styling inside the shadow root |
+
+The view exposes pageCount, one-based goToPage(n), setZoom and setDocxOptions. A new options object replaces settings and lays out the parsed model again. Use the viewer to dispose of the document.
+
+The preview buffers up to 64 MiB, mounts up to 2,000 pages and uses local fonts. Long paragraphs and tables can break across pages. Large indivisible rows may extend a page. Each section starts a fresh surface. Columns flow sequentially in page mode. Floating pictures and text boxes approximate wrapping. Footnotes are collected at the end. PAGE and NUMPAGES use preview numbers in paged mode. Other fields use stored results. Complex styles, field formatting, tracked changes and custom numbering may differ from desktop Word. Unsupported drawings show a notice. External images are never fetched. Macros, active objects, encrypted files and legacy .doc are unsupported.

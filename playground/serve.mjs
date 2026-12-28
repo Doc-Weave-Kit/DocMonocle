@@ -15,6 +15,7 @@ export function server(base = "/") {
           "/preview.png": "preview.png",
           "/sample.txt": "sample.txt",
           "/sample.pdf": "sample.pdf",
+          "/sample.docx": "sample.docx",
           "/sample.pptx": "sample.pptx",
           "/sample.md": "sample.md",
           "/sample.csv": "sample.csv",

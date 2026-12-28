@@ -144,7 +144,10 @@ export function createViewer<T extends DocumentView>(
                 : mime ===
                     "application/vnd.openxmlformats-officedocument.presentationml.presentation"
                   ? "pptx"
-                  : undefined;
+                  : mime ===
+                      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ? "docx"
+                    : undefined;
             const detected =
               match && options.plugins.find((p) => p.types.includes(match));
             if (detected) {
@@ -184,3 +187,5 @@ export { text, type TextView, type TextOptions } from "../../text/src/index.js";
 export { pdf, type PdfView, type PdfOptions } from "../../pdf/src/index.js";
 
 export { pptx, type PptxView, type PptxOptions } from "../../pptx/src/index.js";
+
+export { docx, type DocxOptions, type DocxView } from "../../docx/src/index.js";

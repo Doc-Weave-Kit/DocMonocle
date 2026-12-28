@@ -1,5 +1,6 @@
+import { docx, type DocxView, type DocxOptions } from "../../docx/src/index.js";
 import { pptx, type PptxView, type PptxOptions } from "../../pptx/src/index.js";
-export type { PptxOptions, PptxView };
+export type { PptxOptions, PptxView, DocxOptions, DocxView };
 import { pdf, type PdfView, type PdfOptions } from "../../pdf/src/index.js";
 export type { PdfOptions, PdfView };
 import { text, type TextView, type TextOptions } from "../../text/src/index.js";
@@ -38,6 +39,7 @@ export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
   readonly text?: TextView;
   readonly pdf?: PdfView;
+  readonly docx?: DocxView;
   readonly pptx?: PptxView;
   readonly markdown?: MarkdownView;
   readonly excel?: ExcelView;
@@ -50,6 +52,7 @@ export interface DocMonocleProps {
     | "log"
     | "text"
     | "pdf"
+    | "docx"
     | "pptx"
     | "md"
     | "markdown";
@@ -57,7 +60,9 @@ export interface DocMonocleProps {
   onTextReady?: (view: TextView) => void;
   pdf?: PdfOptions;
   onPdfReady?: (view: PdfView) => void;
+  docx?: DocxOptions;
   pptx?: PptxOptions;
+  onDocxReady?: (view: DocxView) => void;
   onPptxReady?: (view: PptxView) => void;
   markdownWorkerUrl?: string;
   markdown?: Omit<MarkdownOptions, "workerUrl">;
@@ -120,7 +125,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
     const viewer = useRef<
       | ReturnType<
           typeof createViewer<
-            ExcelView | TextView | PdfView | PptxView | MarkdownView
+            ExcelView | TextView | PdfView | DocxView | PptxView | MarkdownView
           >
         >
       | undefined
@@ -135,6 +140,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       props.pdf?.engine,
       props.pdf?.assetBase,
       props.pdf?.maxPages,
+      props.docx?.workerUrl,
       props.pptx?.workerUrl,
       props.fonts,
       props.workerUrl,
@@ -174,6 +180,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
           const doc = viewer.current?.document;
           return doc && "setPdfOptions" in doc ? doc : undefined;
         },
+        get docx() {
+          const doc = viewer.current?.document;
+          return doc && "setDocxOptions" in doc ? doc : undefined;
+        },
         get pptx() {
           const doc = viewer.current?.document;
           return doc && "setPptxOptions" in doc ? doc : undefined;
@@ -191,7 +201,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       let live = true;
       const p = latest.current;
       const instance = createViewer<
-        ExcelView | TextView | PdfView | PptxView | MarkdownView
+        ExcelView | TextView | PdfView | DocxView | PptxView | MarkdownView
       >(host.current!, {
         zoom: p.zoom,
         plugins: [
@@ -205,6 +215,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
           }),
           text(p.text),
           pdf(p.pdf),
+          docx(p.docx),
           pptx(p.pptx),
           markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
         ],
@@ -225,6 +236,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
             if (latest.current.pdf !== p.pdf)
               view.setPdfOptions(latest.current.pdf);
             latest.current.onPdfReady?.(view);
+          } else if ("setDocxOptions" in view) {
+            if (latest.current.docx !== p.docx)
+              view.setDocxOptions(latest.current.docx);
+            latest.current.onDocxReady?.(view);
           } else if ("setPptxOptions" in view) {
             if (latest.current.pptx !== p.pptx)
               view.setPptxOptions(latest.current.pptx);
@@ -280,6 +295,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       const doc = viewer.current?.document;
       if (doc && "setPdfOptions" in doc) doc.setPdfOptions(props.pdf);
     }, [props.pdf]);
+    useEffect(() => {
+      const doc = viewer.current?.document;
+      if (doc && "setDocxOptions" in doc) doc.setDocxOptions(props.docx);
+    }, [props.docx]);
     useEffect(() => {
       const doc = viewer.current?.document;
       if (doc && "setPptxOptions" in doc) doc.setPptxOptions(props.pptx);

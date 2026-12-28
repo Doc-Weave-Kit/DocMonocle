@@ -289,10 +289,9 @@ function parse(data: ArrayBuffer): Book {
           case "r": {
             const r = x.one("rPr"),
               s = { ...style };
-            for (const z of chain(v(r, "rStyle")).filter(
-              () => !!v(r, "rStyle"),
-            ))
-              format(s, z.one("rPr"));
+            const runStyle = v(r, "rStyle");
+            if (runStyle)
+              for (const z of chain(runStyle)) format(s, z.one("rPr"));
             format(s, r);
             walk(x, out, s);
             break;
@@ -416,6 +415,23 @@ function parse(data: ArrayBuffer): Book {
           verticalAlign:
             v(pr, "vAlign") === "center" ? "middle" : v(pr, "vAlign") || "top",
         };
+        for (const edge of ["top", "bottom", "left", "right"]) {
+          const border =
+            pr?.one("tcBorders")?.one(edge) ||
+            n.one("tblPr")?.one("tblBorders")?.one(edge);
+          if (!border) continue;
+          const kind = a(border);
+          style["border" + edge[0].toUpperCase() + edge.slice(1)] =
+            kind === "nil" || kind === "none"
+              ? "none"
+              : px(Math.max(0.5, num(a(border, "sz"), 6) / 6)) +
+                " " +
+                (kind === "double" || kind === "dashed" || kind === "dotted"
+                  ? kind
+                  : "solid") +
+                " " +
+                (color(a(border, "color")) || "#333");
+        }
         if (total)
           style.width =
             (100 * grid.slice(col, col + span).reduce((s, w) => s + w, 0)) /
@@ -487,7 +503,8 @@ function parse(data: ArrayBuffer): Book {
     }
     if (x.name === "p") pending.push(paragraph(x, file));
     else if (x.name === "tbl") pending.push(table(x, file));
-    else if (x.name === "altChunk") pending.push(warning("Embedded content"));
+    else if (["altChunk", "oMathPara", "object", "oMath"].includes(x.name))
+      pending.push(warning("Embedded content"));
     else if (x.name === "sdt" || x.name === "customXml" || x.name === "ins")
       pending.push(...blocks(x, file));
     const s = x.one("pPr")?.one("sectPr");

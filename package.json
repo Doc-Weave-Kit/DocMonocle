@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Read-only XLSX, XLSB, CSV, TSV, Markdown, TXT, LOG, PDF and PPTX preview for browsers",
+  "description": "Read-only XLSX, XLSB, CSV, TSV, Markdown, TXT, LOG, PDF, PPTX and DOCX preview for browsers",
   "files": [
     "dist",
     "README.zh-CN.md",
@@ -23,6 +23,7 @@
       "import": "./dist/excel.js"
     },
     "./text-worker.js": "./dist/text-worker.js",
+    "./docx-worker.js": "./dist/docx-worker.js",
     "./pptx-worker.js": "./dist/pptx-worker.js",
     "./worker.js": "./dist/worker.js",
     "./markdown": {

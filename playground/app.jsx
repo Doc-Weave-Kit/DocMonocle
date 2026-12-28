@@ -34,6 +34,12 @@ function App() {
   });
   const isPdf = /\.pdf$/i.test(name),
     slides = /\.pptx$/i.test(name);
+  const word = /\.docx$/i.test(name);
+  const [docx, setDocx] = useState({
+    layout: "pages",
+    fitWidth: true,
+    showHeaderFooter: true,
+  });
   const [pptx, setPptx] = useState({
     showThumbnails: true,
     showHiddenSlides: false,
@@ -93,6 +99,7 @@ function App() {
             <option value="./sample.xlsb">XLSB</option>
             <option value="./sample.txt">TXT</option>
             <option value="./sample.pdf">PDF</option>
+            <option value="./sample.docx">DOCX</option>
             <option value="./sample.pptx">PPTX</option>
             <option value="./sample.md">MD</option>
           </select>
@@ -105,11 +112,11 @@ function App() {
           <input
             type="file"
             multiple
-            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,.txt,.log,.pdf,.pptx,image/*"
+            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,.txt,.log,.pdf,.pptx,.docx,image/*"
             onChange={(e) => {
               const files = Array.from(e.target.files);
               const file = files.find((f) =>
-                /\.(xlsx|xlsb|csv|tsv|txt|log|pdf|pptx|md|markdown)$/i.test(
+                /\.(xlsx|xlsb|csv|tsv|txt|log|pdf|pptx|docx|md|markdown)$/i.test(
                   f.name,
                 ),
               );
@@ -320,6 +327,25 @@ function App() {
           </button>
         </div>
       )}
+      {word && (
+        <div className="options controls">
+          <label>
+            Layout{" "}
+            <select
+              value={docx.layout}
+              onChange={(e) => setDocx({ ...docx, layout: e.target.value })}
+            >
+              <option value="pages">Pages</option>
+              <option value="continuous">Continuous</option>
+            </select>
+          </label>
+          <Fields
+            value={docx}
+            change={setDocx}
+            names="fitWidth showHeaderFooter"
+          />
+        </div>
+      )}
       {slides && (
         <div className="options controls">
           <Fields
@@ -330,6 +356,7 @@ function App() {
         </div>
       )}
       <DocMonocle
+        docx={word ? docx : undefined}
         pptx={slides ? pptx : undefined}
         pdf={isPdf ? pdf : undefined}
         text={

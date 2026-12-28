@@ -738,6 +738,7 @@ function viewer(
           "xlsx",
           "xlsb",
           "pptx",
+          "docx",
         ].includes(ext),
     );
   }
