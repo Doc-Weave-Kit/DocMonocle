@@ -4,8 +4,7 @@
 
 Scope stops before DOCX. See TODO.md for open acceptance work.
 
-- Streaming text is wired into Core, React and the playground. Run node --test tests/text.test.mjs and tests/text-benchmark.mjs after building. Local 100 MiB and 1 GiB checks are recorded in docs/validation.md.
-- Next: extract OOXML helpers, validate Excel, then native PDF, PPTX and lazy PDF.js. Use npm test with Playwright Chromium installed.
+Shared OOXML extraction passed all 40 tests including existing Excel and new text checks. Next: native PDF, then PPTX, then PDF.js. Text benchmarks are in docs/validation.md.
 
 ## Excel manual review
 

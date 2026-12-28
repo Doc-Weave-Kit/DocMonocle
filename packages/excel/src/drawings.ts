@@ -1,3 +1,4 @@
+import { emu } from "../../ooxml/src/resources.js";
 import { shape } from "./shapes.js";
 import {
   xml,
@@ -38,12 +39,12 @@ function placement(node: Xml): Anchor | undefined {
     r: val(from, "row") + 1,
     c: val(from, "col") + 1,
     absolute: !!pos,
-    x: (pos ? Number(pos.a.x) : val(from, "colOff")) / 9525,
-    y: (pos ? Number(pos.a.y) : val(from, "rowOff")) / 9525,
+    x: emu(pos ? Number(pos.a.x) : val(from, "colOff")),
+    y: emu(pos ? Number(pos.a.y) : val(from, "rowOff")),
     endR: to ? val(to, "row") + 1 : undefined,
     endC: to ? val(to, "col") + 1 : undefined,
-    width: (to ? val(to, "colOff") : Number(ext?.a.cx)) / 9525,
-    height: (to ? val(to, "rowOff") : Number(ext?.a.cy)) / 9525,
+    width: emu(to ? val(to, "colOff") : Number(ext?.a.cx)),
+    height: emu(to ? val(to, "rowOff") : Number(ext?.a.cy)),
   };
 }
 export function references(

@@ -55,3 +55,7 @@ Add an independent model and renderer per format. Register a plugin with its own
 ## Text
 
 Core dispatches to a streaming plugin before buffering. An instance worker owns decoding and a sparse index with bounded decoded blocks. Local slices and validated HTTP ranges recover evicted data. Without reliable random access the worker retains only a limited preview. A virtual viewport maps measured rows onto capped scroll extents, with a separate full-height gutter and a bounded set of measured heights. Text is assigned via textContent.
+
+## Shared Office resources
+
+The existing OOXML layer already handles limited ZIP inflation, SAX XML parsing, relationship resolution and encrypted input checks. Spreadsheet content dispatch and binary sheet records remain format-specific. resources.ts shares theme palettes, tint, unit conversions, font fallback, validated external links and cached per-part relationship maps. DrawingML and chart caches feed independent fixed-slide and grid layout code. Do not dereference external Office relationships when loading a part.

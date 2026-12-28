@@ -26,10 +26,7 @@ The following is the execution order, not a claim that work is complete. Existin
 
 For each stage, add fixtures, tests and demo coverage, commit completed coherent work, remove completed TODO items, and record tests, blockers and next steps in PROGRESS.md. Share resource, typography, theme and DrawingML primitives, not a single layout engine for Excel, Word and PowerPoint.
 
-## 2. Shared OOXML infrastructure
 
-- [ ] Audit existing ZIP/XML/relationship/content-type/theme/chart/drawing code before extracting reusable primitives. Preserve Excel behavior and avoid speculative abstractions.
-- [ ] Add shared resource resolution, unit/coordinate conversions, font fallback, safe external link handling and diagnostics; keep format-specific layout models separate. Validate with existing Excel tests.
 
 ## 3–9. Document preview work
 

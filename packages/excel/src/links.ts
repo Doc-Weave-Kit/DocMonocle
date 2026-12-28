@@ -1,15 +1,6 @@
 import { address, type Cell, type Sheet } from "./model.js";
 
-export function external(value: string) {
-  if (!/^(https?:\/\/|mailto:)/i.test(value) || /[\x00-\x1f\x7f]/.test(value))
-    return;
-  try {
-    new URL(value);
-    return value;
-  } catch {
-    return;
-  }
-}
+export { external } from "../../ooxml/src/resources.js";
 
 // Deliberately closed grammar. Never interpret function calls, names or external references.
 export function hyperlink(

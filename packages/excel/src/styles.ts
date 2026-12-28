@@ -1,40 +1,13 @@
+import { themePalette, tint } from "../../ooxml/src/resources.js";
+export { tint };
 import { type Xml, yes, clamp } from "../../ooxml/src/index.js";
 import type { Font, Style, Edge } from "./model.js";
 const indexed = (
   "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF ".repeat(2) +
   "800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF 000080 FF00FF FFFF00 00FFFF 800080 800000 008080 0000FF 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696 003366 339966 003300 333300 993300 993366 333399 333333"
 ).split(" ");
-export function tint(rgb: string, t: number) {
-  const v = rgb.match(/../g)!.map((x) => parseInt(x, 16) / 255);
-  const l = (Math.max(...v) + Math.min(...v)) / 2;
-  const next = t < 0 ? l * (1 + t) : l + (1 - l) * t;
-  const scale = Math.min(next, 1 - next) / (Math.min(l, 1 - l) || 1);
-  return (
-    "#" +
-    v
-      .map((x) =>
-        Math.round(clamp(next + (x - l) * scale, 0, 1) * 255)
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
-}
 export function parseStyles(root?: Xml, theme?: Xml) {
-  const scheme = theme?.find("clrScheme");
-  const palette =
-    "lt1 dk1 lt2 dk2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink"
-      .split(" ")
-      .map((name, i) => {
-        const item = scheme?.one(name)?.children[0]?.a;
-        return (
-          item?.lastClr ||
-          item?.val ||
-          "FFFFFF 000000 EEECE1 1F497D 4F81BD C0504D 9BBB59 8064A2 4BACC6 F79646 0000FF 800080".split(
-            " ",
-          )[i]
-        );
-      });
+  const palette = themePalette(theme);
   const custom = root?.find("indexedColors")?.children;
   function color(node?: Xml) {
     if (!node) return;
