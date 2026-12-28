@@ -25,13 +25,28 @@ Open [the playground](http://127.0.0.1:4173). The file picker belongs to the dem
 
 ## Use in React
 
-For an offline React/Vite application, download the artifact from the latest successful [Build offline npm package workflow](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml). Extract the ZIP, copy the `.tgz` into your application's `libs/` directory, and run:
+### Offline installation (no external npm registry)
+
+1. Open [Build offline npm package](https://github.com/Doc-Weave-Kit/DocMonocle/actions/workflows/build-artifact.yml), select **Run workflow** on the desired branch and open the successful run.
+2. Download the `docmonocle-offline-<commit>` artifact, extract the ZIP, and optionally verify the `SHA256SUMS` file with `sha256sum -c SHA256SUMS`.
+3. Copy the downloaded `.tgz` into your application's `libs/` directory. With React 18+ and your application's other dependencies already installed or cached in an approved internal registry/cache, run:
 
 ```sh
-npm install --offline ./libs/docmonocle-react-0.2.0.tgz
+npm install --offline --no-audit --no-fund --ignore-scripts ./libs/docmonocle-react-0.2.0.tgz
 ```
 
-Use the actual downloaded version in the filename. The artifact includes bundled runtime dependencies and keeps React as a peer dependency (18 or later). Your application's other dependencies must already be available locally or in the npm cache. No separate stylesheet or Vite plugin is needed. The workflow also tests offline installation and a Vite production build; artifacts expire after 30 days. No release or npm publication is automatic. For a normal source build with registry access, use `npm ci` followed by `npm pack`.
+Use the actual archive version. Commit the archive together with the updated package.json and lockfile if permitted by your organization's software approval policy. npm records a local file dependency; subsequent installations need the same archive at that path. The package includes precompiled ES modules, TypeScript declarations, worker scripts, PDF.js assets and bundled parser dependencies. React remains a peer dependency. This is not an offline installer for React, Vite or the rest of your application. No separate stylesheet or Vite plugin is needed.
+
+For enhanced PDF preview with Vite, copy the entire directory once (repeat when upgrading):
+
+```sh
+mkdir -p public/pdfjs
+cp -R node_modules/@docmonocle/react/dist/pdfjs/. public/pdfjs/
+```
+
+Set `pdf={{ engine: "pdfjs", assetBase: "./pdfjs/" }}` when the application is served at its base URL; otherwise use the actual same-origin static asset path (for example Vite's `import.meta.env.BASE_URL + "pdfjs/"`). Keep worker, fonts, CMaps, ICC, WASM and licenses together. Native PDF mode requires no extra asset copy. For a CSP that disallows Blob workers, host the relevant packaged worker files on the same origin and configure the worker URLs as documented below.
+
+Push and pull-request runs compile and test but do not create an offline archive. Only manual runs package, verify installation using an empty npm cache after preparing the host application's dependencies, test a Vite production build and upload the artifact. Artifacts expire after 30 days; no automatic Release or npm publication. The GitHub-hosted build itself needs registry access. A normal `npm ci && npm pack` from source is not equivalent to the offline distribution.
 
 ```tsx
 import { DocMonocle, type Source } from "@docmonocle/react"
