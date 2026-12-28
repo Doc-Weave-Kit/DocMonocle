@@ -2,7 +2,7 @@
 
 ## DOCX
 
-Implement the three Word items in TODO.md in a dedicated worker and Shadow DOM viewer. Verify the sample, malformed documents and page overflow before publishing.
+Worker model ready. Next wire the viewer, exercise pagination, malformed input and demo, then update validation and publish.
 
 ## Excel manual review
 
