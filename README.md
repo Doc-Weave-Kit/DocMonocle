@@ -212,3 +212,28 @@ The native plugin is `markdown({ className, css, workerUrl })` from `@docmonocle
 ### Style isolation
 
 The outer `className` styles the host. Inside each shadow root, `markdown.className` extends `article.markdown-body` and `excel.csv.className` extends `.csv-body`. Supply the corresponding rules in each `css` string. Style changes do not reparse the file. **Use trusted application CSS only.** Rules such as `url()` and `@import` can make network requests. Keep document content out of stylesheets.
+
+
+## Streaming text
+
+Select TXT in the playground or open a local TXT/LOG. Use type="text" for another extension. Use text(options) with createViewer from the core export. Text readiness means the viewport is attached. Observe text.onProgress for bytes, total (if known), lines, state and error. Cancel with ref.current.text.cancel().
+
+```tsx
+<DocMonocle source={file} text={{ lineNumbers: true }} />
+<DocMonocle source={file} text={{
+  fontFamily: "monospace", fontSize: 14, bold: false, italic: false,
+  color: "#24292f", backgroundColor: "#fff", wrap: true, lineSpacing: 4,
+  padding: { top: 12, right: 12, bottom: 12, left: 12 }, tabSize: 4,
+  lineNumbers: {
+    visible: true, fontFamily: "monospace", fontSize: 12, color: "#999",
+    backgroundColor: "transparent", textAlign: "right", minDigits: 3,
+    paddingLeft: 12, paddingRight: 10, startFrom: 1, width: "auto",
+    sticky: true, selectable: false, bold: false, italic: false,
+    separator: { visible: true, color: "#ddd", width: 1, style: "solid", gap: 12 }
+  }
+}} />
+```
+
+Line numbers default to off. An object enables them. Body colors default to CanvasText/Canvas or --docmonocle-color/--docmonocle-background. The other values illustrate defaults. Padding accepts a single number. The left padding and separator gap add up, even for a hidden stroke. Hiding the gutter removes the gap. Width is in CSS pixels or auto. Change styles via props or setTextOptions without reloading. Use a trusted css string only.
+
+The worker streams UTF-8 or BOM-tagged UTF-16 by default. Set encoding to override and workerUrl for CSP. Local files and verified strong-ETag byte ranges support sparse seeking. Other streams and legacy encodings have a 16 MiB preview limit. In-memory inputs are already buffered. Extremely long lines continue in separate segments even with wrapping off. Copy covers mounted rows only.

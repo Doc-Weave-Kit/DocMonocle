@@ -1,3 +1,5 @@
+import { text, type TextView, type TextOptions } from "../../text/src/index.js";
+export type { TextOptions, TextView };
 import {
   markdown,
   type MarkdownView,
@@ -30,12 +32,15 @@ export type {
 };
 export interface DocMonocleRef {
   setZoom: (zoom: number) => void;
+  readonly text?: TextView;
   readonly markdown?: MarkdownView;
   readonly excel?: ExcelView;
 }
 export interface DocMonocleProps {
   source?: Source | null;
-  type?: ExcelOptions["format"] | "md" | "markdown";
+  type?: ExcelOptions["format"] | "txt" | "log" | "text" | "md" | "markdown";
+  text?: TextOptions;
+  onTextReady?: (view: TextView) => void;
   markdownWorkerUrl?: string;
   markdown?: Omit<MarkdownOptions, "workerUrl">;
   onMarkdownReady?: (view: MarkdownView) => void;
@@ -95,13 +100,16 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
     const host = useRef<HTMLDivElement>(null),
       latest = useRef(props);
     const viewer = useRef<
-      ReturnType<typeof createViewer<ExcelView | MarkdownView>> | undefined
+      | ReturnType<typeof createViewer<ExcelView | TextView | MarkdownView>>
+      | undefined
     >(undefined);
     const config = JSON.stringify([
       {
         ...props.excel,
         csv: { ...props.excel?.csv, css: undefined, className: undefined },
       },
+      props.text?.encoding,
+      props.text?.workerUrl,
       props.fonts,
       props.workerUrl,
       props.markdownWorkerUrl,
@@ -132,6 +140,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
           const doc = viewer.current?.document;
           return doc && "selectSheet" in doc ? doc : undefined;
         },
+        get text() {
+          const doc = viewer.current?.document;
+          return doc && "setTextOptions" in doc ? doc : undefined;
+        },
         get markdown() {
           const doc = viewer.current?.document;
           return doc && "article" in doc ? doc : undefined;
@@ -144,29 +156,37 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       if (source == null || source === "") return;
       let live = true;
       const p = latest.current;
-      const instance = createViewer<ExcelView | MarkdownView>(host.current!, {
-        zoom: p.zoom,
-        plugins: [
-          excel({
-            ...p.excel,
-            fonts: p.fonts,
-            workerUrl: p.workerUrl,
-            onSelectionChange: (a) => latest.current.onSelectionChange?.(a),
-            onSheetChange: (name, index) =>
-              latest.current.onSheetChange?.(name, index),
-          }),
-          markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
-        ],
-        onProgress: (phase) => {
-          if (live) latest.current.onProgress?.(phase);
+      const instance = createViewer<ExcelView | TextView | MarkdownView>(
+        host.current!,
+        {
+          zoom: p.zoom,
+          plugins: [
+            excel({
+              ...p.excel,
+              fonts: p.fonts,
+              workerUrl: p.workerUrl,
+              onSelectionChange: (a) => latest.current.onSelectionChange?.(a),
+              onSheetChange: (name, index) =>
+                latest.current.onSheetChange?.(name, index),
+            }),
+            text(p.text),
+            markdown({ ...p.markdown, workerUrl: p.markdownWorkerUrl }),
+          ],
+          onProgress: (phase) => {
+            if (live) latest.current.onProgress?.(phase);
+          },
         },
-      });
+      );
       viewer.current = instance;
       instance.open(source, type).then(
         (view) => {
           if (!live) return;
           setDone({ source, config, type });
-          if ("article" in view) {
+          if ("setTextOptions" in view) {
+            if (latest.current.text !== p.text)
+              view.setTextOptions(latest.current.text);
+            latest.current.onTextReady?.(view);
+          } else if ("article" in view) {
             if (latest.current.markdown !== p.markdown)
               view.setStyles(latest.current.markdown);
             latest.current.onMarkdownReady?.(view);
@@ -209,6 +229,10 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       if (view && "setCsvStyles" in view)
         view.setCsvStyles?.(latest.current.excel?.csv);
     }, [props.excel?.csv?.css, props.excel?.csv?.className]);
+    useEffect(() => {
+      const doc = viewer.current?.document;
+      if (doc && "setTextOptions" in doc) doc.setTextOptions(props.text);
+    }, [props.text]);
     useEffect(() => {
       viewer.current?.setZoom(zoom);
     }, [zoom]);

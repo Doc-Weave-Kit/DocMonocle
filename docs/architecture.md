@@ -51,3 +51,7 @@ Markdown and delimited grids each attach an open shadow root. Application classe
 | PDF | page display lists | viewport, resource lifecycle |
 
 Add an independent model and renderer per format. Register a plugin with its own type identifiers. Keep sheet commands out of DocumentView. These planned plugins are not exported yet.
+
+## Text
+
+Core dispatches to a streaming plugin before buffering. An instance worker owns decoding and a sparse index with bounded decoded blocks. Local slices and validated HTTP ranges recover evicted data. Without reliable random access the worker retains only a limited preview. A virtual viewport maps measured rows onto capped scroll extents, with a separate full-height gutter and a bounded set of measured heights. Text is assigned via textContent.

@@ -22,6 +22,7 @@
       "types": "./dist/excel/src/index.d.ts",
       "import": "./dist/excel.js"
     },
+    "./text-worker.js": "./dist/text-worker.js",
     "./worker.js": "./dist/worker.js",
     "./markdown": {
       "types": "./dist/markdown/src/index.d.ts",

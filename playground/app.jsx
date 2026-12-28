@@ -8,6 +8,30 @@ function App() {
   const name = local ? source.name : source.slice(2);
   const text = /\.[ct]sv$/i.test(name);
   const [delimiter, setDelimiter] = useState("auto");
+  const plain = /\.(txt|log)$/i.test(name);
+  const [opts, update] = useState({
+    fontFamily: "monospace",
+    fontSize: 14,
+    wrap: true,
+    lineSpacing: 4,
+    tabSize: 4,
+    padding: 12,
+    color: "#24292f",
+    backgroundColor: "#ffffff",
+  });
+  const [numbers, setNumbers] = useState({
+    visible: false,
+    color: "#777777",
+    fontSize: 12,
+    textAlign: "right",
+    sticky: true,
+  });
+  const [rule, setRule] = useState({
+    visible: true,
+    gap: 12,
+    style: "solid",
+    color: "#dddddd",
+  });
   const md = /\.(md|markdown)$/i.test(name);
   const [header, setHeader] = useState(false);
   const [row, setRow] = useState("1");
@@ -48,6 +72,7 @@ function App() {
             <option value="./sample.xlsx">XLSX</option>
             <option value="./sample.csv">CSV</option>
             <option value="./sample.xlsb">XLSB</option>
+            <option value="./sample.txt">TXT</option>
             <option value="./sample.md">MD</option>
           </select>
         </label>
@@ -59,11 +84,11 @@ function App() {
           <input
             type="file"
             multiple
-            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,image/*"
+            accept=".xlsx,.xlsb,.csv,.tsv,.md,.markdown,.txt,.log,image/*"
             onChange={(e) => {
               const files = Array.from(e.target.files);
               const file = files.find((f) =>
-                /\.(xlsx|xlsb|csv|tsv|md|markdown)$/i.test(f.name),
+                /\.(xlsx|xlsb|csv|tsv|txt|log|md|markdown)$/i.test(f.name),
               );
               const images = Object.fromEntries(
                 files
@@ -196,7 +221,43 @@ function App() {
           )}
         </div>
       )}
+      {plain && (
+        <div className="options controls">
+          <Fields
+            value={opts}
+            change={update}
+            names="fontFamily fontSize bold italic wrap lineSpacing tabSize padding color backgroundColor"
+          />
+          <Fields
+            value={numbers}
+            change={setNumbers}
+            names="visible"
+            prefix="Line numbers"
+          />
+          {numbers.visible && (
+            <>
+              <Fields
+                value={numbers}
+                change={setNumbers}
+                names="fontSize color textAlign sticky"
+                prefix="Number "
+              />
+              <Fields
+                value={rule}
+                change={setRule}
+                names="visible color style gap"
+                prefix="Separator "
+              />
+            </>
+          )}
+        </div>
+      )}
       <DocMonocle
+        text={
+          plain
+            ? { ...opts, lineNumbers: { ...numbers, separator: rule } }
+            : undefined
+        }
         markdown={
           md
             ? {
@@ -239,3 +300,43 @@ function App() {
   );
 }
 createRoot(document.querySelector("main")).render(<App />);
+
+function Fields({ value, change, names, prefix = "" }) {
+  const lists = {
+    fontFamily: ["monospace", "Arial", "Georgia"],
+    textAlign: ["left", "center", "right"],
+    style: ["solid", "dashed", "dotted"],
+  };
+  return names.split(" ").map((k) => {
+    const v = value[k],
+      set = (x) => change({ ...value, [k]: x });
+    return (
+      <label key={k}>
+        {prefix}
+        {k === "visible" ? "" : k[0].toUpperCase() + k.slice(1)}
+        {lists[k] ? (
+          <select value={v} onChange={(e) => set(e.target.value)}>
+            {lists[k].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        ) : typeof v === "number" ? (
+          <input
+            type="number"
+            min="0"
+            value={v}
+            onChange={(e) => set(+e.target.value)}
+          />
+        ) : typeof v === "string" ? (
+          <input type="color" value={v} onChange={(e) => set(e.target.value)} />
+        ) : (
+          <input
+            type="checkbox"
+            checked={!!v}
+            onChange={(e) => set(e.target.checked)}
+          />
+        )}
+      </label>
+    );
+  });
+}

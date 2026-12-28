@@ -2,10 +2,10 @@
 
 ## Preview implementation
 
-Active scope: streaming text, shared OOXML, native PDF, static and advanced PPTX, then optional PDF.js. Stop before DOCX. Resume at the first remaining item here and check TODO.md.
+Scope stops before DOCX. See TODO.md for open acceptance work.
 
-- Next: add a streaming transport path to Core, text worker and virtual viewport. Preserve existing plugin loading and the buffered input limit.
-- Baseline: main cae0bb8, npm ci completed. Use CHROMIUM_PATH=/usr/bin/chromium npm test. No new rendering checks yet.
+- Streaming text is wired into Core, React and the playground. Run node --test tests/text.test.mjs and tests/text-benchmark.mjs after building. Local 100 MiB and 1 GiB checks are recorded in docs/validation.md.
+- Next: extract OOXML helpers, validate Excel, then native PDF, PPTX and lazy PDF.js. Use npm test with Playwright Chromium installed.
 
 ## Excel manual review
 

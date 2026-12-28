@@ -2,6 +2,15 @@ import { build } from "esbuild";
 import { zipSync } from "fflate";
 import { copyFile, rm, writeFile, readFile } from "node:fs/promises";
 const base = { bundle: true, target: "es2022", legalComments: "inline" };
+const textCode = (
+  await build({
+    ...base,
+    entryPoints: ["packages/text/src/worker.ts"],
+    write: false,
+    minify: true,
+  })
+).outputFiles[0].text;
+await writeFile("dist/text-worker.js", textCode);
 const worker = await build({
   ...base,
   entryPoints: ["packages/excel/src/worker.ts"],
@@ -31,6 +40,7 @@ await build({
   format: "esm",
   external: ["react", "react/jsx-runtime"],
   define: {
+    __TEXT_SOURCE__: JSON.stringify(textCode),
     __MARKDOWN_SOURCE__: JSON.stringify(markdownCode),
     __WORKER_SOURCE__: JSON.stringify(code),
   },
@@ -112,4 +122,18 @@ for (const file of [
 await writeFile(
   "playground/dist/excel-review.zip",
   zipSync({ "excel-review": review }, { mtime: new Date(2000, 0, 1) }),
+);
+await writeFile(
+  "playground/dist/sample.txt",
+  Array.from(
+    { length: 20000 },
+    (_, i) =>
+      i +
+      1 +
+      "\t" +
+      ["INFO", "DEBUG", "TRACE"][i % 3] +
+      "\tRead batch " +
+      (i + 1) +
+      " · 2,000 rows\t广州 → Kraków\n",
+  ).join(""),
 );

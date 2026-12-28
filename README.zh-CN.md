@@ -168,3 +168,28 @@ const images = { "figures/chart.png": imageFile };
 ### 样式隔离
 
 组件外层的 `className` 只作用于宿主。`markdown.className` 追加到 Shadow DOM 内的 `article.markdown-body`，`excel.csv.className` 追加到 `.csv-body`。把相应样式放入各自的 `css` 字符串。更新样式时无需重新解析文件。**只使用可信应用代码提供的 CSS**，`url()` 或 `@import` 可能发起网络请求。请勿将文档内容拼接到样式中。
+
+
+## 流式纯文本
+
+在演示页选择 TXT 或打开本地 TXT、LOG。其他扩展名可指定 type="text"。Core 可在 createViewer 中注册 text(options)。onTextReady 表示视口就绪，读取进度请监听 text.onProgress，包含 bytes、total（若已知）、lines、state 和 error。调用 ref.current.text.cancel() 停止。
+
+```tsx
+<DocMonocle source={file} text={{ lineNumbers: true }} />
+<DocMonocle source={file} text={{
+  fontFamily: "monospace", fontSize: 14, bold: false, italic: false,
+  color: "#24292f", backgroundColor: "#fff", wrap: true, lineSpacing: 4,
+  padding: { top: 12, right: 12, bottom: 12, left: 12 }, tabSize: 4,
+  lineNumbers: {
+    visible: true, fontFamily: "monospace", fontSize: 12, color: "#999",
+    backgroundColor: "transparent", textAlign: "right", minDigits: 3,
+    paddingLeft: 12, paddingRight: 10, startFrom: 1, width: "auto",
+    sticky: true, selectable: false, bold: false, italic: false,
+    separator: { visible: true, color: "#ddd", width: 1, style: "solid", gap: 12 }
+  }
+}} />
+```
+
+行号默认关闭，传对象即开启。正文默认使用 CanvasText/Canvas 或 --docmonocle-color/--docmonocle-background。其余值展示默认配置。padding 可用单个数字，左内边距与分隔线 gap 相加，隐藏线条仍保留 gap，关闭行号则移除。宽度支持 CSS 像素或 auto。通过 props 或 setTextOptions 改样式无需重新加载。css 只能来自可信应用。
+
+Worker 默认流式解码 UTF-8 和带 BOM 的 UTF-16，可通过 encoding 指定编码、workerUrl 指定 CSP 允许的脚本。本地文件和通过强 ETag 与字节范围验证的远端文件支持稀疏定位。其他流及传统编码最多预览 16 MiB。内存输入本身已缓冲。极长行即使关闭自动换行也会分段显示。复制限于已渲染行。

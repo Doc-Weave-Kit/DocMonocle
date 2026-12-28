@@ -1,0 +1,97 @@
+import { preview } from "./preview.mjs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+test("text streaming, literal text, BOM, logical numbering and virtual scroll", async (t) => {
+  const p = await preview(t);
+  await p.evaluate(async () => {
+    window.viewer = lib.createViewer(host, {
+      plugins: [lib.text({ lineNumbers: true })],
+    });
+    window.doc = await viewer.open(
+      new File(
+        ["<b>字</b>\t  \r\n\r", "X\n", "abc\n".repeat(120000), "end"],
+        "a.log",
+      ),
+    );
+  });
+  await p.waitForFunction(() => doc.progress.state === "complete");
+  const rows = p.locator(".source-line"),
+    nums = p.locator(".line-number");
+  await rows.first().waitFor();
+  assert.deepEqual((await rows.allTextContents()).slice(0, 3), [
+    "<b>字</b>\t  ",
+    "",
+    "X",
+  ]);
+  assert.ok((await rows.count()) < 100);
+  assert.equal(await nums.nth(2).textContent(), "3");
+  await p.evaluate(() =>
+    doc.setTextOptions({
+      padding: 0,
+      wrap: false,
+      tabSize: 8,
+      lineNumbers: { startFrom: 999, separator: { gap: 0 } },
+    }),
+  );
+  assert.equal(await nums.nth(1).textContent(), "1000");
+  await p
+    .getByLabel("Text preview")
+    .evaluate((e) => (e.scrollTop = e.scrollHeight));
+  await p.getByText("end", { exact: true }).waitFor();
+  await p.evaluate(() => doc.setTextOptions({ lineNumbers: false }));
+  assert.equal(await nums.count(), 0);
+  await p.evaluate(async () => {
+    window.doc = await viewer.open(
+      new Uint8Array([255, 254, 65, 0, 10, 0, 66, 0]),
+      "text",
+    );
+  });
+  await rows.nth(1).waitFor();
+  assert.deepEqual(await rows.allTextContents(), ["A", "B"]);
+  await p.evaluate(async () => {
+    window.doc = await viewer.open(new Blob([]), "txt");
+  });
+  await p.waitForFunction(() => doc.progress.state === "complete");
+  assert.equal(await rows.count(), 0);
+});
+test("stream before EOF, cancellation, chunk boundaries and clean replacement", async (t) => {
+  const p = await preview(t);
+  const { createServer } = await import("node:http");
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "Access-Control-Allow-Origin": "*" });
+    res.write("early\r");
+    if (req.url === "/split.txt") {
+      const bytes = Buffer.from("\n字\nlast");
+      res.write(bytes.subarray(0, 2));
+      setTimeout(() => res.end(bytes.subarray(2)), 100);
+    }
+  }).listen(0, "127.0.0.1");
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  await new Promise((resolve) => server.once("listening", resolve));
+  const root = "http://127.0.0.1:" + server.address().port;
+  await p.evaluate(async (root) => {
+    window.viewer = lib.createViewer(host, { plugins: [lib.text()] });
+    window.doc = await viewer.open(root + "/slow.txt");
+  }, root);
+  await p.locator(".source-line").first().waitFor();
+  assert.equal(
+    await p.evaluate(() => {
+      doc.cancel();
+      return doc.progress.state;
+    }),
+    "cancelled",
+  );
+  await p.evaluate(
+    async (root) => (window.doc = await viewer.open(root + "/split.txt")),
+    root,
+  );
+  await p.locator(".source-line").nth(2).waitFor();
+  assert.deepEqual(await p.locator(".source-line").allTextContents(), [
+    "early",
+    "字",
+    "last",
+  ]);
+});

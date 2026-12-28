@@ -40,3 +40,7 @@ Run `node --test tests/markdown.test.mjs` for worker-side footnote references, e
 Chromium exercises outline navigation, duplicate footnote backlinks, HTML disclosure controls, code copying without highlighting markup, manual and system color schemes, same-origin images, cross-origin opt-in with an intercepted URL, local asset resolution and object URL revocation. Unknown image URLs in local files stay inert by default.
 
 The 390 px Pages test switches the Markdown theme without fetching the document again, expands and decodes the bundled worksheet image, checks the footnote list and opens a local Markdown/image pair without an HTTP request. A manual Chromium pass covered the desktop XLSX and light Markdown previews and mobile dark Markdown. The code toolbar sits above the horizontal scroller so the copy control leaves long lines readable.
+
+## Streaming text
+
+Run `node --test tests/text-benchmark.mjs` with Playwright. A Linux headless Chromium 140 run on generated local files (127 ASCII characters plus LF per row) observed the first rendered row by 709 ms / 548 ms and indexing by 746 ms / 4502 ms for 100 MiB / 1 GiB respectively. Both mounted 44 source rows and could seek to the last line (819,200 / 8,388,608). Times include automation polling and vary with load. This is a DOM bound observation, not a peak browser memory measurement or a capacity guarantee.

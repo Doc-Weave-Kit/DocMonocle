@@ -13,6 +13,7 @@ export interface DocumentView {
 }
 export interface Plugin<T extends DocumentView = DocumentView> {
   types: string[];
+  stream?(host: HTMLElement, source: Source, context: Context): Promise<T>;
   load(host: HTMLElement, data: ArrayBuffer, context: Context): Promise<T>;
 }
 export interface Options<T extends DocumentView> {
@@ -99,7 +100,7 @@ export function createViewer<T extends DocumentView>(
         (ext && options.plugins.some((p) => p.types.includes(ext))
           ? ext
           : undefined);
-      const plugin = type
+      let plugin = type
         ? options.plugins.find((p) => p.types.includes(type.toLowerCase()))
         : options.plugins[0];
       if (!plugin) throw Error("Unsupported document type");
@@ -108,15 +109,20 @@ export function createViewer<T extends DocumentView>(
       container.append(host);
       try {
         progress("loading");
-        const data = await read(source, signal);
-        progress("parsing");
-        const loaded = await plugin.load(host, data, {
+        const context: Context = {
           sourceUrl: typeof source === "string" ? source : undefined,
           signal,
           type,
           progress,
           zoom,
-        });
+        };
+        let loaded: T;
+        if (plugin.stream) loaded = await plugin.stream(host, source, context);
+        else {
+          const data = await read(source, signal);
+          progress("parsing");
+          loaded = await plugin.load(host, data, context);
+        }
         if (signal.aborted) {
           loaded.destroy();
           signal.throwIfAborted();
@@ -140,3 +146,5 @@ export function createViewer<T extends DocumentView>(
     destroy: close,
   };
 }
+
+export { text, type TextView, type TextOptions } from "../../text/src/index.js";

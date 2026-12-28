@@ -8,6 +8,7 @@ export function server(base = "/") {
       "/": "index.html",
       "/app.js": "app.js",
       "/preview.png": "preview.png",
+      "/sample.txt": "sample.txt",
       "/sample.md": "sample.md",
       "/sample.csv": "sample.csv",
       "/sample.xlsb": "sample.xlsb",
