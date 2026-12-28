@@ -69,6 +69,9 @@ for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"])
   await copyFile(pdfSource + "legacy/build/" + file, "dist/pdfjs/" + file);
 for (const dir of ["cmaps", "wasm", "iccs", "standard_fonts", "LICENSE"])
   await cp(pdfSource + dir, "dist/pdfjs/" + dir, { recursive: true });
+// The viewer never runs embedded PDF JavaScript. Do not distribute the sandbox engine.
+for (const name of ["quickjs-eval.js", "quickjs-eval.wasm"])
+  await rm("dist/pdfjs/wasm/" + name, { force: true });
 await cp("dist/pdfjs", "playground/dist/pdfjs", { recursive: true });
 const licenses = ["saxes\n" + (await readFile("licenses/saxes.txt", "utf8"))];
 licenses.push(await readFile("licenses/poi.txt", "utf8"));

@@ -115,6 +115,7 @@ function gutter(o: TextOptions, count: number, z: number) {
       bodyAscent -
       (metric.fontBoundingBoxAscent - metric.fontBoundingBoxDescent) / 2;
     Object.assign(a.style, {
+      left: "var(--gutter-x, 0px)",
       width: px(Math.max(0, width - stroke)),
       font: face,
       lineHeight: px(h),
@@ -269,9 +270,12 @@ export function text(initial: TextOptions = {}): Plugin<TextView> {
         g.bar.style.left = px(x - scroller.scrollLeft);
         bg.style.left = px(g.width + x - scroller.scrollLeft);
       }
-      body
-        .querySelectorAll<HTMLElement>(".line-number")
-        .forEach((a) => (a.style.left = px(x)));
+      if (!g) return;
+      body.style.setProperty("--gutter-x", px(x));
+      body.style.setProperty(
+        "--clip-x",
+        px(g.sticky ? Math.max(0, x - left + g.width) : 0),
+      );
     }
     function render() {
       if (closed) return;
@@ -280,6 +284,10 @@ export function text(initial: TextOptions = {}): Plugin<TextView> {
           content = el("div", "overflow-wrap:anywhere", value);
         content.className = "source-line";
         Object.assign(content.style, {
+          clipPath:
+            g?.sticky && o.wrap === false
+              ? "inset(0 0 0 var(--clip-x, 0px))"
+              : "none",
           marginLeft: px(left),
           width:
             o.wrap === false
@@ -313,7 +321,7 @@ export function text(initial: TextOptions = {}): Plugin<TextView> {
       horizontal();
     }
     function schedule() {
-      if (closed || raf) return;
+      if (closed || raf || info.state === "cancelled") return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         const start = find(offset),
@@ -358,13 +366,17 @@ export function text(initial: TextOptions = {}): Plugin<TextView> {
       o.onProgress?.(info);
     }
     worker.onmessage = ({ data }) => {
-      if (closed) return;
+      if (closed || info.state === "cancelled") return;
       if (data.result) {
         if (data.id === seq) {
           from = data.from;
           items = data.result;
           render();
         }
+        return;
+      }
+      if (data.seekError) {
+        report({ ...info, state: "error", error: data.seekError });
         return;
       }
       count = data.rows;
@@ -440,7 +452,27 @@ export function text(initial: TextOptions = {}): Plugin<TextView> {
       cancel,
       destroy,
       setTextOptions(next: TextOptions = {}) {
+        const {
+          color: ink,
+          backgroundColor: paper,
+          onProgress,
+          ...layout
+        } = next;
+        const {
+          color: oldInk,
+          backgroundColor: oldPaper,
+          onProgress: oldProgress,
+          ...oldLayout
+        } = o;
         o = next;
+        if (JSON.stringify(layout) === JSON.stringify(oldLayout)) {
+          body.style.color = color(ink, "var(--docmonocle-color, CanvasText)");
+          bg.style.backgroundColor = color(
+            paper,
+            "var(--docmonocle-background, Canvas)",
+          );
+          return;
+        }
         appearance();
       },
       setZoom(v: number) {

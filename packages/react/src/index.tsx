@@ -134,6 +134,7 @@ export const DocMonocle = forwardRef<DocMonocleRef, DocMonocleProps>(
       props.text?.workerUrl,
       props.pdf?.engine,
       props.pdf?.assetBase,
+      props.pdf?.maxPages,
       props.pptx?.workerUrl,
       props.fonts,
       props.workerUrl,

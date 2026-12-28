@@ -103,6 +103,13 @@ export function createViewer<T extends DocumentView>(
         (ext && options.plugins.some((p) => p.types.includes(ext))
           ? ext
           : undefined);
+      if (
+        !type &&
+        source instanceof Blob &&
+        source.type === "application/pdf" &&
+        options.plugins.some((p) => p.types.includes("pdf"))
+      )
+        type = "pdf";
       let plugin = type
         ? options.plugins.find((p) => p.types.includes(type.toLowerCase()))
         : options.plugins[0];
@@ -123,7 +130,8 @@ export function createViewer<T extends DocumentView>(
           zoom,
         };
         let loaded: T;
-        if (plugin.stream) loaded = await plugin.stream(host, source, context);
+        if (plugin.stream && (type || options.plugins.length === 1))
+          loaded = await plugin.stream(host, source, context);
         else {
           const { data, mime } = await read(source, signal);
           if (!type) {

@@ -99,3 +99,115 @@ test("stream before EOF, cancellation, chunk boundaries and clean replacement", 
     "last",
   ]);
 });
+test("range verification restores evicted text, styles retain the body and fixed gutter", async (t) => {
+  const p = await preview(t);
+  const { createServer } = await import("node:http");
+  const row = "range\t" + "x".repeat(121) + "\n",
+    source = Buffer.from(row.repeat(140000) + "final");
+  const requests = [];
+  const server = createServer((req, res) => {
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "ETag, Content-Range, Accept-Ranges",
+      "Accept-Ranges": "bytes",
+      ETag: '"stable"',
+      "Access-Control-Allow-Headers": "Range, If-Range",
+    };
+    if (req.method === "OPTIONS") return res.writeHead(204, headers).end();
+    const range = /bytes=(\d+)-(\d+)/.exec(req.headers.range || "");
+    if (!range)
+      return res
+        .writeHead(200, { ...headers, "Content-Length": source.length })
+        .end(source);
+    const a = +range[1],
+      b = +range[2];
+    requests.push(a);
+    res
+      .writeHead(206, {
+        ...headers,
+        "Content-Range": "bytes " + a + "-" + b + "/" + source.length,
+      })
+      .end(source.subarray(a, b + 1));
+  }).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  await p.evaluate(
+    async (url) => {
+      window.viewer = lib.createViewer(host, { plugins: [lib.text()] });
+      window.doc = await viewer.open(url);
+    },
+    "http://127.0.0.1:" + server.address().port + "/sample.log",
+  );
+  await p.waitForFunction(() => doc.progress.state !== "loading", null, {
+    timeout: 40000,
+  });
+  assert.equal(await p.evaluate(() => doc.progress.state), "complete");
+  const pane = p.getByLabel("Text preview");
+  await pane.evaluate((e) => (e.scrollTop = e.scrollHeight));
+  await p.getByText("final", { exact: true }).waitFor();
+  await pane.evaluate((e) => (e.scrollTop = e.scrollHeight / 2));
+  await p
+    .locator(".source-line")
+    .filter({ hasText: "range" })
+    .first()
+    .waitFor();
+  await p.waitForFunction(
+    () => !host.firstChild.shadowRoot.textContent.includes("final"),
+  );
+  assert.ok(requests.some((x) => x > 0));
+  const output = await p.evaluate(() => {
+    const s = host.firstChild.shadowRoot,
+      opts = {
+        padding: { top: 0, left: 3 },
+        wrap: false,
+        fontSize: 22,
+        lineNumbers: { startFrom: 999, width: 68, separator: { gap: 7 } },
+      };
+    doc.setTextOptions(opts);
+    const before = s.querySelector(".source-line");
+    doc.setTextOptions({
+      ...opts,
+      color: "red",
+      backgroundColor: "transparent",
+    });
+    return [
+      before === s.querySelector(".source-line"),
+      getComputedStyle(before).marginLeft,
+      getComputedStyle(before).color,
+      s.querySelector(".gutter").offsetHeight,
+      s.querySelector(".text-view").clientHeight,
+    ];
+  });
+  assert.deepEqual(output.slice(0, 3), [true, "78px", "rgb(255, 0, 0)"]);
+  assert.equal(output[3], output[4]);
+});
+test("large multibyte line, split CRLF, wrapping, gutter suppression and decoding error", async (t) => {
+  const p = await preview(t);
+  await p.evaluate(async () => {
+    window.viewer = lib.createViewer(host, {
+      plugins: [lib.text({ lineNumbers: true, wrap: false })],
+    });
+    window.doc = await viewer.open(
+      new Blob(["a".repeat(65534) + "字\t", "b".repeat(65531), "\r\n", "last"]),
+      "txt",
+    );
+  });
+  await p.getByText("last", { exact: true }).waitFor();
+  const mounted = await p.locator(".source-line").allTextContents();
+  assert.equal(
+    mounted.join(""),
+    "a".repeat(65534) + "字\t" + "b".repeat(65531) + "last",
+  );
+  assert.deepEqual(await p.locator(".line-number").allTextContents(), [
+    "1",
+    "2",
+  ]);
+  await p.evaluate(async () => {
+    window.doc = await viewer.open(new Uint8Array([65, 0xc3]), "txt");
+  });
+  await p.waitForFunction(() => doc.progress.state === "error");
+  assert.ok(await p.evaluate(() => doc.progress.error));
+});

@@ -61,9 +61,21 @@ async function range(start: number, end: number) {
     await res.body?.cancel();
     throw Error("Server cannot safely restore this range");
   }
-  const buf = await res.arrayBuffer();
-  if (buf.byteLength !== end - start) throw Error("Incomplete byte range");
-  return buf;
+  const chunk = new Uint8Array(end - start),
+    reader = res.body?.getReader();
+  let used = 0;
+  while (reader) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (used + value.length > chunk.length) {
+      await reader.cancel();
+      throw Error("Unexpected range size");
+    }
+    chunk.set(value, used);
+    used += value.length;
+  }
+  if (used !== chunk.length) throw Error("Incomplete byte range");
+  return chunk.buffer;
 }
 async function read(i: number) {
   const b = blocks[i];
@@ -194,7 +206,7 @@ function add(data: Uint8Array, eof = false) {
       lines += list.length - Number(continued);
     }
     start = end;
-    if (a.length - start < blockSize && !eof) break;
+    if (a.length === start) break;
   }
   pending = a.slice(start);
   partial = "";
@@ -265,7 +277,12 @@ async function run(source: Blob | string, codec: string) {
   }
 }
 onmessage = ({ data: d }) => {
-  (d.source ? run(d.source, d.encoding) : windowRows(d.from, d.n, d.id)).catch(
-    (e) => progress("error", String(e.message)),
-  );
+  if (d.source)
+    void run(d.source, d.encoding).catch((e) =>
+      progress("error", String(e.message)),
+    );
+  else
+    void windowRows(d.from, d.n, d.id).catch((e) => {
+      if (d.id === request) postMessage({ seekError: String(e.message) });
+    });
 };

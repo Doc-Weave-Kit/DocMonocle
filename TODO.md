@@ -4,8 +4,8 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 
 ## Streaming text acceptance
 
-- [ ] Verify peak browser memory, strong ETag HTTP range recovery, late fonts, rounded frames and accessibility across engines. Extend coverage of fixed and automatic gutter widths, copy, dynamic styles and oversized numbers.
-- [ ] Preserve horizontal continuity, exact tab stops and copy across separately displayed segments of extremely long unwrapped lines. Test pathological line lengths and mixed fonts.
+- [ ] Profile peak memory across browsers and check late fonts, rounded corners, fixed and automatic gutter widths, accessibility and oversized number glyphs.
+- [ ] Improve exact horizontal continuity, tab stops and selection across separate segments of very long unwrapped lines. Test mixed fonts.
 - [ ] Deferred: syntax highlighting, live tail, whole-file search, folding and diagnostics.
 
 ## Document preview acceptance
@@ -21,9 +21,9 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 
 ## PDF acceptance
 
-- [ ] Validate encrypted, malformed and large PDFs, mixed-script text, named destinations, annotation attachments and repeated mounting. Compare reference screenshots and measure first-page latency, cancellation and memory.
-- [ ] Verify native fallbacks and enhanced controls on real Edge, Safari, iOS and Android. Record browser-specific differences in docs/validation.md.
-- [ ] Check offline tarball installation and deployment under a project subpath, including CSP and optional assets. Verify attachment limits, runtime controls and error recovery.
+- [ ] Extend reference comparisons for mixed scripts, named destinations, unusual PDF page boxes, malformed structure and attachment annotations. Measure peak memory under sustained large-document scrolling and cancellation.
+- [ ] Validate native fallback and enhanced controls on real Edge, desktop Safari, iOS and Android. Record browser-specific differences in docs/validation.md.
+- [ ] Exercise strict deployment policies, image decoder fallback and error recovery for missing resources in production hosting.
 
 ### Deferred
 

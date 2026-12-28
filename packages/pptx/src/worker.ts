@@ -19,6 +19,40 @@ const hidden = (s?: string) => s === "0" || s === "false";
 const ph = (n?: Xml) =>
   n?.children.find((c) => c.name.startsWith("nv"))?.find("ph")?.a;
 const tree = (n?: Xml) => n?.one("cSld")?.one("spTree")?.children ?? [];
+// Numeric freeform paths use their own view box. Reject guides or arc formulas
+// instead of silently treating symbolic coordinates as zeros.
+function freeform(geom: Xml, w: number, h: number) {
+  const paths = geom.one("pathLst")?.all("path");
+  if (paths?.length !== 1) return;
+  const path = paths[0],
+    x = val(path.a.w, w * 9525),
+    y = val(path.a.h, h * 9525);
+  if (x <= 0 || y <= 0 || path.children.length > 8192) return;
+  const commands: string[] = [];
+  for (const c of path.children) {
+    if (c.name === "close") {
+      commands.push("Z");
+      continue;
+    }
+    const op = new Map([
+      ["moveTo", "M"],
+      ["lnTo", "L"],
+      ["cubicBezTo", "C"],
+      ["quadBezTo", "Q"],
+    ]).get(c.name);
+    if (!op) return;
+    const pts = c.all("pt");
+    if (pts.length !== (op === "C" ? 3 : op === "Q" ? 2 : 1)) return;
+    const coords = pts.flatMap((pt) => [
+      (Number(pt.a.x) * w) / x,
+      (Number(pt.a.y) * h) / y,
+    ]);
+    if (!coords.every((n) => Number.isFinite(n) && Math.abs(n) < 100000))
+      return;
+    commands.push(op + coords.join(" "));
+  }
+  return commands.join(" ");
+}
 function parse(data: ArrayBuffer): Deck {
   const parts = unpack(data),
     { part, related, target, links } = resources(parts);
@@ -155,6 +189,7 @@ function parse(data: ArrayBuffer): Deck {
               ? "bodyStyle"
               : "otherStyle",
         );
+      const numbering = new Map<string, number>();
       return (body?.all("p") || []).map((p) => {
         const props = p.one("pPr"),
           level = "lvl" + (val(props?.a.lvl) + 1) + "pPr";
@@ -183,6 +218,26 @@ function parse(data: ArrayBuffer): Deck {
           .find(
             (n) => n?.one("buChar") || n?.one("buNone") || n?.one("buAutoNum"),
           );
+        const auto = bullet?.one("buAutoNum")?.a;
+        let marker = bullet?.one("buChar")?.a.char;
+        if (auto) {
+          const index = numbering.get(level) ?? val(auto.startAt, 1);
+          numbering.set(level, index + 1);
+          const format = auto.type || "arabicPeriod";
+          const letter = String.fromCharCode(
+            (format.startsWith("alphaUc") ? 65 : 97) + ((index - 1) % 26),
+          );
+          const number =
+            format.startsWith("alpha") && index <= 26 ? letter : String(index);
+          marker =
+            (format.endsWith("ParenBoth") ? "(" : "") +
+            number +
+            (format.includes("Paren")
+              ? ")"
+              : format.endsWith("Plain")
+                ? ""
+                : ".");
+        } else numbering.delete(level);
         const result: Paragraph = { style, runs: [] };
         for (const r of p.children) {
           if (!["r", "fld", "br"].includes(r.name)) continue;
@@ -216,9 +271,9 @@ function parse(data: ArrayBuffer): Deck {
           };
           if (props.baseline)
             f.verticalAlign = clamp(+props.baseline / 1000, -100, 100) + "%";
-          if (!result.runs.length && bullet?.one("buChar"))
+          if (!result.runs.length && marker)
             result.runs.push({
-              text: bullet.one("buChar")!.a.char + " ",
+              text: marker + " ",
               style: f,
             });
           result.runs.push({
@@ -411,6 +466,10 @@ function parse(data: ArrayBuffer): Deck {
                 : "flex-start",
           whiteSpace: b.wrap === "none" ? "pre" : "pre-wrap",
         };
+        if (b.vertOverflow === "clip" || b.horzOverflow === "clip")
+          obj.body.overflow = "hidden";
+        if (b.vert === "vert" || b.vert === "eaVert")
+          obj.body.writingMode = "vertical-rl";
         obj.paragraphs = paragraphs(
           owner,
           n.one("txBody"),
@@ -421,8 +480,22 @@ function parse(data: ArrayBuffer): Deck {
             color(master?.find("defRPr"), "#171a20"),
           ),
         );
-        if (props?.one("custGeom"))
-          obj.notice = unsupported("This custom geometry", "PowerPoint");
+        const scale =
+          val(n.one("txBody")?.find("normAutofit")?.a.fontScale, 100000) /
+          100000;
+        if (scale > 0 && scale < 1)
+          for (const paragraph of obj.paragraphs)
+            for (const run of paragraph.runs)
+              run.style.fontSize =
+                parseFloat(run.style.fontSize) * scale + "px";
+        const custom = props?.one("custGeom");
+        if (custom) {
+          obj.path = freeform(custom, obj.w, obj.h);
+          if (!obj.path)
+            obj.notice = unsupported("This custom geometry", "PowerPoint");
+          else if (custom.find("path")?.a.fill === "none")
+            obj.style.background = "transparent";
+        }
       } else obj.notice = unsupported("This object", "PowerPoint");
       return obj;
     }

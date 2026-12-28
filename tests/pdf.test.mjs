@@ -96,3 +96,52 @@ test("PDF.js local modules, canvas, layers, bookmarks, rotation, search and atta
   await p.evaluate(() => viewer.destroy());
   assert.equal(await pages.count(), 0);
 });
+test("PDF rejects invalid input, limits attachment bytes and page count, updates in place", async (t) => {
+  const p = await preview(t);
+  const result = await p.evaluate(async (text) => {
+    const bad = lib.createViewer(host, {
+      plugins: [lib.pdf({ engine: "pdfjs", maxPages: 1 })],
+    });
+    const invalid = await bad
+      .open(new Blob(["bad"]), "pdf")
+      .catch((e) => e.message);
+    const limit = await bad
+      .open(new Blob([text]), "pdf")
+      .catch((e) => e.message);
+    bad.destroy();
+    window.viewer = lib.createViewer(host, {
+      plugins: [
+        lib.pdf({
+          engine: "pdfjs",
+          showAttachments: true,
+          initialPanel: "attachments",
+          maxAttachmentBytes: 2,
+        }),
+      ],
+    });
+    window.doc = await viewer.open("/sample.pdf");
+    return [invalid, limit];
+  }, samplePdf());
+  assert.match(result[0], /Invalid PDF/);
+  assert.match(result[1], /page limit/);
+  await p.locator("aside").getByText("Download", { exact: true }).click();
+  await p.getByText(/byte limit/).waitFor();
+  const effective = await p.evaluate(() => {
+    doc.setPdfOptions({
+      padding: 0,
+      showBorder: false,
+      showPageBorder: false,
+      showToolbar: false,
+      showSidebar: false,
+    });
+    return doc.state.effective;
+  });
+  assert.equal(effective.padding, 0);
+  assert.equal(effective.showToolbar, false);
+  assert.equal(await p.locator("aside").isVisible(), false);
+  await p.evaluate(() => {
+    doc.cancel();
+    doc.goToPage(1);
+  });
+  await p.locator(".pdf-page canvas").first().waitFor();
+});

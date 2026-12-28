@@ -269,7 +269,25 @@ function mount(root: ShadowRoot, deck: Deck, o: PptxOptions): PptxView {
         surface.style.clipPath = "polygon(" + polygons[x.kind] + ")";
       else if (x.kind !== "rect")
         notice = "Unsupported shape. Download and open in PowerPoint.";
-      box.append(surface);
+      if (x.path) {
+        surface.style.clipPath = 'path("' + x.path + '")';
+        surface.style.border = "none";
+        const outline = svg("svg", {
+          width: x.w,
+          height: x.h,
+          overflow: "visible",
+        });
+        outline.style.position = "absolute";
+        outline.append(
+          svg("path", {
+            d: x.path,
+            fill: "none",
+            stroke: x.stroke,
+            "stroke-width": x.strokeWidth,
+          }),
+        );
+        box.append(surface, outline);
+      } else box.append(surface);
       if (x.paragraphs.length) {
         const body = el(
           "div",

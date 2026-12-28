@@ -34,7 +34,7 @@ function budget(value: number | undefined, def: number) {
 const css = `
 *{box-sizing:border-box}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #bac9ca;padding:5px 8px;border-radius:4px;min-width:0}
 button{cursor:pointer}button:disabled{opacity:.5}button[aria-current=true],button:hover{background:#e4f4ef;border-color:#19725e}button:focus-visible{outline:2px solid #19725e}
-nav,.panels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;background:#f4f7f8}
+nav{max-height:35%;overflow:auto}nav,.panels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;background:#f4f7f8}
 aside button{overflow-wrap:anywhere;max-width:100%;margin-bottom:5px}
 .pdf-page{margin-inline:auto;position:relative;overflow:hidden;background:white;flex:none}
 canvas{display:block;width:100%;height:100%}
@@ -746,7 +746,7 @@ function viewer(
     if (!file || !o.showAttachments || dead) return;
     try {
       const bytes = await file.read();
-      if (dead || !o.showAttachments) return;
+      if (dead || !o.showAttachments || !files?.includes(file)) return;
       if (
         !bytes ||
         bytes.length > budget(o.maxAttachmentBytes, 16 * 1024 * 1024)
@@ -940,6 +940,11 @@ function viewer(
   };
   function update(next: PdfOptions = {}) {
     if (dead) return;
+    if (JSON.stringify(next) === JSON.stringify(o) && state.effective.engine) {
+      o = next;
+      state.requested = next;
+      return;
+    }
     if (next.initialPanel !== o.initialPanel) selected = next.initialPanel;
     if (
       next.maxAttachments !== o.maxAttachments ||
