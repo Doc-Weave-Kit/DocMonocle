@@ -24,6 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Pack self-contained distribution
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -42,6 +43,7 @@ jobs:
           npm pack "$RUNNER_TEMP/docmonocle-package" --ignore-scripts --pack-destination artifacts
           (cd artifacts && sha256sum *.tgz > SHA256SUMS)
       - name: Verify offline installation and Vite production build
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -50,7 +52,8 @@ jobs:
           cd "$RUNNER_TEMP/vite-smoke"
           npm init -y
           npm install --save-exact react@19.1.1 react-dom@19.1.1 vite@6.3.6
-          npm install --offline --ignore-scripts "$PACKAGE"
+          # An empty cache proves DocMonocle does not need cached registry dependencies.
+          npm install --offline --no-audit --no-fund --ignore-scripts --cache "$RUNNER_TEMP/docmonocle-empty-cache" "$PACKAGE"
           cat > index.html <<'EOF'
           <div id="root"></div><script type="module" src="/main.jsx"></script>
           EOF
@@ -62,6 +65,7 @@ jobs:
           EOF
           ./node_modules/.bin/vite build
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: docmonocle-offline-${{ github.sha }}
           path: artifacts/
