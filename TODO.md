@@ -13,7 +13,7 @@ Keep only open work here. Use [PROGRESS.md](PROGRESS.md) for work in progress an
 ### PPTX fidelity checks
 - [ ] Compare complex masters, placeholder inheritance, nested transforms, numbering, autofit and table themes with saved desktop PowerPoint exports. Extend unsupported custom paths, connectors and effects based on those comparisons. Keep animation and active media deferred.
 
-### DOCX (stages 7–9)
+### DOCX (active)
 
 - [ ] Parse document, styles, numbering, relationships, sections and themes; render rich text, paragraphs, lists, images and links in continuous layout.
 - [ ] Add page layout, sections, margins, headers/footers, breaks, page numbering, tables, merged cells and repeated headers; implement pagination with explicit font/compatibility limitations.
